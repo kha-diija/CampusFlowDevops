@@ -9,27 +9,27 @@ pipeline {
         // Nom de l'image et version (le numéro de build rend chaque image unique)
         IMAGE_BACKEND  = 'campusflowdeops'
         IMAGE_FRONTEND = 'campusflowdeops-frontend'
-        IMAGE_TAG      = "1.${BUILD_NUMBER}"  // version attribué aux images pour chaque build 
-        // Ton identifiant Docker Hub (à adapter)
-        DOCKERHUB_USER = 'ton-utilisateur-dockerhub' 
+        IMAGE_TAG      = "1.${BUILD_NUMBER}"  // version attribué aux images pour chaque build
+        // Dépôt GitHub utilisé pour pousser vers main (sans https://)
+        REPO_URL       = 'github.com/kha-diija/CampusFlowDevops.git'
     }
 
     triggers {
         githubPush()
-        pollSCM('H/5 * * * *') //verifie environ de chaque 5 min si le depot github est changé ou nn 
+        pollSCM('H/5 * * * *') //verifie environ de chaque 5 min si le depot github est changé ou nn
     }
 
-    stages { // les etapes du pipeline 
+    stages { // les etapes du pipeline
 
-        stage('Checkout') { // cree une etape nommé chechkout 
-            steps { // contient les actions executées pendant cette etape 
-                checkout scm // recupere le code source asspocié a cette job 
+        stage('Checkout') { // cree une etape nommé chechkout
+            steps { // contient les actions executées pendant cette etape
+                checkout scm // recupere le code source asspocié a cette job
             }
         }
 
         stage('Build') {
             steps {
-                dir('backend') { // execute les cmds suivante dans le dossier de backend 
+                dir('backend') { // execute les cmds suivante dans le dossier de backend
                     sh 'mvn -B clean package -DskipTests'
                 }
             }
@@ -45,6 +45,17 @@ pipeline {
                 always {
                     junit allowEmptyResults: true,
                           testResults: 'backend/target/surefire-reports/*.xml'
+                }
+            }
+        }
+
+        stage('Promote to main') { // si build + tests OK sur dev, on pousse le code vers main
+            steps {
+                withCredentials([usernamePassword(
+                        credentialsId: 'github-credentials',
+                        usernameVariable: 'GIT_USER',
+                        passwordVariable: 'GIT_TOKEN')]) {
+                    sh 'git push "https://${GIT_USER}:${GIT_TOKEN}@${REPO_URL}" HEAD:main'
                 }
             }
         }
@@ -89,7 +100,7 @@ pipeline {
             // Optionnel : relance toute l'application avec Docker Compose
             steps {
                 sh 'docker compose up -d --build'
-                sh 'docker compose ps' // gere les services et les conteneurs geres par ce compose 
+                sh 'docker compose ps' // gere les services et les conteneurs geres par ce compose
             }
         }
     }
