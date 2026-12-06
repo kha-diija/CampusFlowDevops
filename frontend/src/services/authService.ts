@@ -30,10 +30,14 @@ export const authService = {
     return response.data
   },
 
-  logout() {
-    localStorage.removeItem('campusflow-token')
-    localStorage.removeItem('campusflow-user')
-    sessionStorage.removeItem('campusflow-token')
-    sessionStorage.removeItem('campusflow-user')
+  async logout(): Promise<void> {
+    try {
+      await api.post('/auth/logout')
+    } finally {
+      localStorage.removeItem('campusflow-token')
+      localStorage.removeItem('campusflow-user')
+      sessionStorage.removeItem('campusflow-token')
+      sessionStorage.removeItem('campusflow-user')
+    }
   },
 }

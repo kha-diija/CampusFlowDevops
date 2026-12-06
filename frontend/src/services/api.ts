@@ -32,6 +32,10 @@ api.interceptors.request.use((config: InternalAxiosRequestConfig) => {
     config.headers.Authorization = `Bearer ${token}`
   }
 
+  if (config.data instanceof FormData && config.headers) {
+    config.headers.delete('Content-Type')
+  }
+
   return config
 })
 
@@ -40,8 +44,9 @@ api.interceptors.response.use(
   (error: AxiosError<{ message?: string }>) => {
     const requestUrl = error.config?.url ?? ''
     const isLoginRequest = requestUrl.includes('/auth/login')
+    const isImportRequest = requestUrl.includes('/emplois-du-temps/validate') || requestUrl.includes('/emplois-du-temps/confirm')
 
-    if (error.response?.status === 401 && !isLoginRequest) {
+    if (error.response?.status === 401 && !isLoginRequest && !isImportRequest) {
       clearStoredAuth()
       window.location.assign('/login')
     }

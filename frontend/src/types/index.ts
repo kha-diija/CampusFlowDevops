@@ -1,4 +1,4 @@
-export type Role = 'ETUDIANT' | 'PERSONNEL' | 'PERSONNEL_HABILITE' | 'GESTIONNAIRE_EMPLOI_DU_TEMPS'
+export type Role = 'ADMIN' | 'PROF' | 'ETUDIANT'
 
 export interface User {
   id: number

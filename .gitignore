@@ -13,3 +13,7 @@ frontend/.env.*
 .DS_Store
 .idea/
 *.patch
+
+# Kubernetes local secrets (keep example manifests public)
+k8s/secret.yaml
+k8s/secret-*.local.yaml

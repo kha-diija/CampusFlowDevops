@@ -13,6 +13,9 @@ const TITLES: Record<string, string> = {
   '/gestion/annonces': 'Gestion des annonces',
   '/signalements': 'Signalements',
   '/indisponibilites': 'Indisponibilités',
+  '/admin/users': 'Gestion des utilisateurs',
+  '/admin/salles': 'Gestion des salles',
+  '/admin/emplois-du-temps': 'Gestion des emplois du temps',
 }
 
 export function MainLayout({ children }: { children: ReactNode }) {

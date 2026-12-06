@@ -3,15 +3,15 @@ package com.example.campusflow.entity;
 import java.util.ArrayList;
 import java.util.List;
 
-import com.example.campusflow.enums.TypeSalle;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
-import jakarta.persistence.EnumType;
-import jakarta.persistence.Enumerated;
 import jakarta.persistence.FetchType;
 import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
+import jakarta.persistence.JoinColumn;
+import jakarta.persistence.JoinTable;
+import jakarta.persistence.ManyToMany;
 import jakarta.persistence.OneToMany;
 import jakarta.persistence.Table;
 import lombok.AllArgsConstructor;
@@ -39,21 +39,27 @@ public class Salle {
     @Column(name = "nom", nullable = false)
     private String nom;
 
-    @Column(name = "batiment", nullable = false)
-    private String batiment;
-
     @Column(name = "capacite", nullable = false)
     private int capacite;
 
-    @Enumerated(EnumType.STRING)
-    @Column(name = "type", nullable = false)
-    private TypeSalle type;
+    @Column(name = "localisation")
+    private String localisation;
 
-    @Column(name = "equipements")
-    private String equipements;
+    @Column(nullable = false)
+    private Boolean disponible = true;
 
     @OneToMany(mappedBy = "salle", fetch = FetchType.LAZY)
     @ToString.Exclude
     @EqualsAndHashCode.Exclude
     private List<Reservation> reservations = new ArrayList<>();
+
+    @ManyToMany(fetch = FetchType.LAZY)
+    @JoinTable(
+        name = "salle_equipement",
+        joinColumns = @JoinColumn(name = "salle_id"),
+        inverseJoinColumns = @JoinColumn(name = "equipement_id")
+    )
+    @ToString.Exclude
+    @EqualsAndHashCode.Exclude
+    private List<Equipement> equipementListe = new ArrayList<>();
 }

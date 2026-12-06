@@ -4,7 +4,7 @@ import { useNavigate } from 'react-router-dom'
 import { Button } from '@/components/ui/button'
 import { useAuth } from '@/hooks/useAuth'
 import { TYPE_SALLE_LABEL } from '@/lib/format'
-import type { Salle } from '@/types/etudiant'
+import type { Salle } from '../../types/etudiant'
 
 interface Props {
   salle: Salle
@@ -50,7 +50,7 @@ export function SalleCard({ salle, periode }: Props) {
           </Button>
         </div>
       )}
-      {user?.role === 'PERSONNEL_HABILITE' && (
+      {user?.role === 'PROF' && (
         <div className="mt-5 flex flex-wrap gap-2">
           <Button size="sm" variant="secondary" onClick={() => navigate(`/signalements?nouveau=1&salleId=${salle.id}`)}>
             Signaler un problème
