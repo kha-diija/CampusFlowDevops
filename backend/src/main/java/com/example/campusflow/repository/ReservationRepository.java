@@ -1,16 +1,21 @@
-// ReservationRepository.java
 package com.example.campusflow.repository;
 
 import com.example.campusflow.entity.Reservation;
 import com.example.campusflow.enums.StatutReservation;
-import java.time.LocalDateTime;
-import java.util.List;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
-public interface ReservationRepository extends JpaRepository<Reservation, Long> {
+import java.util.Collection;
 
+public interface ReservationRepository extends JpaRepository<Reservation, Long> {
+    long countByStatut(StatutReservation statut);
+
+<<<<<<< HEAD
+    @Query("select count(r) > 0 from Reservation r where r.salle.id = :salleId and r.statut in :statuts")
+    boolean existsBySalleIdAndStatutIn(@Param("salleId") Long salleId,
+                                       @Param("statuts") Collection<StatutReservation> statuts);
+=======
     // Chevauchement : début existant < fin demandée ET fin existante > début demandé
     boolean existsBySalleIdAndStatutAndDateDebutLessThanAndDateFinGreaterThan(
             Long salleId, StatutReservation statut, LocalDateTime fin, LocalDateTime debut);
@@ -25,4 +30,5 @@ public interface ReservationRepository extends JpaRepository<Reservation, Long> 
 
         List<Reservation> findBySalleIdAndStatutAndDateDebutLessThanAndDateFinGreaterThanOrderByDateDebutAsc(
             Long salleId, StatutReservation statut, LocalDateTime fin, LocalDateTime debut);
+>>>>>>> origin/dev
 }
