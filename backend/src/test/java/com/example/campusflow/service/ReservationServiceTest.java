@@ -7,31 +7,40 @@ import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
-import static org.mockito.Mockito.verifyNoMoreInteractions;
 import static org.mockito.Mockito.when;
 
-import com.example.campusflow.dto.ReservationDto;
+import com.example.campusflow.dto.AnnulationReservationRequest;
 import com.example.campusflow.dto.ReservationRequest;
+import com.example.campusflow.entity.AnneeUniversitaire;
+import com.example.campusflow.entity.Administrateur;
+import com.example.campusflow.entity.Enseignant;
 import com.example.campusflow.entity.Etudiant;
-import com.example.campusflow.entity.Personnel;
+import com.example.campusflow.entity.Historique;
+import com.example.campusflow.entity.OccurrenceReservation;
 import com.example.campusflow.entity.Reservation;
+import com.example.campusflow.entity.ReservationPonctuelle;
+import com.example.campusflow.entity.ReservationRecurrente;
 import com.example.campusflow.entity.Salle;
-import com.example.campusflow.entity.Utilisateur;
 import com.example.campusflow.enums.Role;
 import com.example.campusflow.enums.StatutReservation;
+import com.example.campusflow.enums.TypeActivite;
+import com.example.campusflow.enums.TypeReservation;
+import com.example.campusflow.repository.AnneeUniversitaireRepository;
+import com.example.campusflow.repository.ClasseRepository;
+import com.example.campusflow.repository.ClubAssociationRepository;
+import com.example.campusflow.repository.EquipementRepository;
+import com.example.campusflow.repository.EtudiantRepository;
+import com.example.campusflow.repository.HistoriqueRepository;
 import com.example.campusflow.repository.ReservationRepository;
 import com.example.campusflow.repository.SalleRepository;
 import java.time.LocalDate;
-import java.time.LocalDateTime;
 import java.time.LocalTime;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 import org.junit.jupiter.api.BeforeEach;
-import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
-import org.junit.jupiter.params.ParameterizedTest;
-import org.junit.jupiter.params.provider.EnumSource;
 import org.mockito.ArgumentCaptor;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
@@ -41,22 +50,17 @@ import org.springframework.web.server.ResponseStatusException;
 
 @ExtendWith(MockitoExtension.class)
 class ReservationServiceTest {
-
-    // ---- Les 3 dépendances du service, remplacées par des doublures ----
-    @Mock
-    private ReservationRepository reservationRepository;
-    @Mock
-    private SalleRepository salleRepository;
-    @Mock
-    private DisponibiliteService disponibiliteService;
-
-    // ---- Le vrai service, construit avec les doublures ci-dessus ----
-    @InjectMocks
-    private ReservationService reservationService;
-
-    private static final long SALLE_ID = 10L;
-    // Toujours dans le futur : le service refuse les réservations passées
-    private final LocalDate demain = LocalDate.now().plusDays(1);
+    @Mock ReservationRepository reservationRepository;
+    @Mock SalleRepository salleRepository;
+    @Mock EquipementRepository equipementRepository;
+    @Mock ClasseRepository classeRepository;
+    @Mock ClubAssociationRepository clubRepository;
+    @Mock AnneeUniversitaireRepository anneeRepository;
+    @Mock HistoriqueRepository historiqueRepository;
+    @Mock DisponibiliteService disponibiliteService;
+    @Mock NotificationService notificationService;
+    @Mock EtudiantRepository etudiantRepository;
+    @InjectMocks ReservationService service;
 
     private Etudiant etudiant;
     private Salle salle;
@@ -64,279 +68,254 @@ class ReservationServiceTest {
     @BeforeEach
     void setUp() {
         etudiant = new Etudiant();
-        etudiant.setId(1L);
+        etudiant.setId(42L);
         etudiant.setRole(Role.ETUDIANT);
-
         salle = new Salle();
-        salle.setId(SALLE_ID);
+        salle.setId(7L);
         salle.setNom("Salle A");
-        salle.setBatiment("B1");
+        salle.setCapacite(30);
+        salle.setDisponible(true);
+        salle.setEquipementListe(new ArrayList<>());
     }
 
-    // =============== Méthodes utilitaires ===============
-
-    private ReservationRequest requete(int heureDebut, int heureFin) {
-        return new ReservationRequest(SALLE_ID, demain,
-                LocalTime.of(heureDebut, 0), LocalTime.of(heureFin, 0), "Révision projet");
+    @Test
+    void rejetteUneDemandeMoinsDe48HeuresAvantLeDebut() {
+        ResponseStatusException error = assertThrows(ResponseStatusException.class,
+                () -> service.creer(request(LocalDate.now().plusDays(1), "10:00", "11:00", 10), etudiant));
+        assertEquals(HttpStatus.BAD_REQUEST, error.getStatusCode());
+        verifyNoInteractions(salleRepository, reservationRepository);
     }
 
-    private Reservation reservation(Long id, Utilisateur proprietaire,
-                                    StatutReservation statut, LocalDateTime debut) {
-        Reservation r = new Reservation();
-        r.setId(id);
-        r.setSalle(salle);
-        r.setUtilisateur(proprietaire);
-        r.setDateDebut(debut);
-        r.setDateFin(debut.plusHours(2));
-        r.setMotif("Révision");
-        r.setStatut(statut);
-        return r;
+    @Test
+    void rejetteLesHorairesHorsDesBornesEtLesIntervallesInvalides() {
+        for (String[] times : List.of(new String[]{"07:59", "09:00"}, new String[]{"17:00", "18:01"},
+                new String[]{"10:00", "10:00"}, new String[]{"11:00", "10:00"})) {
+            ResponseStatusException error = assertThrows(ResponseStatusException.class,
+                    () -> service.creer(request(LocalDate.now().plusDays(5), times[0], times[1], 10), etudiant));
+            assertEquals(HttpStatus.BAD_REQUEST, error.getStatusCode());
+        }
+        verifyNoInteractions(salleRepository);
     }
 
-    /** Scénario "tout va bien" : salle trouvée, aucun conflit, save() renvoie l'entité avec un id. */
-    private void preparerSalleLibre() {
-        when(salleRepository.findByIdForUpdate(SALLE_ID)).thenReturn(Optional.of(salle));
-        when(disponibiliteService.motifOccupation(eq(SALLE_ID), any(), any(), any()))
-                .thenReturn(Optional.empty());
+    @Test
+    void rejetteUneCapaciteDepassee() {
+        when(salleRepository.findByIdForUpdate(7L)).thenReturn(Optional.of(salle));
+        ResponseStatusException error = assertThrows(ResponseStatusException.class,
+                () -> service.creer(request(LocalDate.now().plusDays(5), "10:00", "11:00", 31), etudiant));
+        assertEquals(HttpStatus.BAD_REQUEST, error.getStatusCode());
+        verify(reservationRepository, never()).save(any());
+    }
+
+    @Test
+    void verifieLaSalleEtLEquipementAvantLaCreation() {
+        when(salleRepository.findByIdForUpdate(7L)).thenReturn(Optional.of(salle));
+        ReservationRequest request = new ReservationRequest(7L, TypeReservation.PONCTUELLE,
+                LocalDate.now().plusDays(5), LocalTime.of(10, 0), LocalTime.of(11, 0),
+                null, null, null, List.of(), null, 10, "Réunion", TypeActivite.REUNION,
+                List.of(80L), List.of(), null);
+        ResponseStatusException error = assertThrows(ResponseStatusException.class, () -> service.creer(request, etudiant));
+        assertEquals(HttpStatus.BAD_REQUEST, error.getStatusCode());
+        verify(reservationRepository, never()).save(any());
+    }
+
+    @Test
+    void refuseLesConflitsEtConserveLaDateDansLeMessage() {
+        when(salleRepository.findByIdForUpdate(7L)).thenReturn(Optional.of(salle));
+        LocalDate date = LocalDate.now().plusDays(5);
+        when(disponibiliteService.motifOccupation(7L, date, LocalTime.of(10, 0), LocalTime.of(11, 0)))
+                .thenReturn(Optional.of("Cours officiel"));
+        ResponseStatusException error = assertThrows(ResponseStatusException.class,
+                () -> service.creer(request(date, "10:00", "11:00", 10), etudiant));
+        assertEquals(HttpStatus.CONFLICT, error.getStatusCode());
+        org.junit.jupiter.api.Assertions.assertTrue(error.getReason().contains(date.toString()));
+        verify(reservationRepository, never()).save(any());
+    }
+
+    @Test
+    void enregistreUneDemandePonctuelleEnAttenteEtAvecLesDonneesNettoyees() {
+        when(salleRepository.findByIdForUpdate(7L)).thenReturn(Optional.of(salle));
+        when(disponibiliteService.motifOccupation(any(), any(), any(), any())).thenReturn(Optional.empty());
         when(reservationRepository.save(any(Reservation.class))).thenAnswer(invocation -> {
-            Reservation r = invocation.getArgument(0);
-            r.setId(7L); // simule l'id généré par la base
-            return r;
+            Reservation saved = invocation.getArgument(0);
+            saved.setId(12L);
+            return saved;
         });
-    }
+        LocalDate date = LocalDate.now().plusDays(5);
+        ReservationRequest request = request(date, "10:00", "11:00", 12);
+        request.setMotif("  Réunion projet  ");
 
-    // =============== creer() ===============
-
-    @Test
-    @DisplayName("RG-BOOK-01 : un étudiant crée une réservation CONFIRMEE")
-    void RG_BOOK_01_etudiant_peut_creer_une_reservation() {
-        preparerSalleLibre();
-
-        ReservationDto dto = reservationService.creer(requete(8, 10), etudiant);
-
-        assertEquals(7L, dto.id());
-        assertEquals("RES-" + demain.getYear() + "-007", dto.reference());
-        assertEquals(SALLE_ID, dto.salleId());
-        assertEquals("Salle A", dto.salleNom());
-        assertEquals("B1", dto.batiment());
-        assertEquals(demain, dto.date());
-        assertEquals(LocalTime.of(8, 0), dto.heureDebut());
-        assertEquals(LocalTime.of(10, 0), dto.heureFin());
-        assertEquals("CONFIRMEE", dto.statut());
-    }
-
-    @ParameterizedTest
-    @EnumSource(value = Role.class,
-            names = {"PERSONNEL", "PERSONNEL_HABILITE", "GESTIONNAIRE_EMPLOI_DU_TEMPS"})
-    @DisplayName("RG-BOOK-01 / RG-BOOK-10 : les autres rôles sont refusés (403)")
-    void RG_BOOK_01_les_autres_roles_sont_refuses(Role role) {
-        Personnel personnel = new Personnel();
-        personnel.setId(2L);
-        personnel.setRole(role);
-
-        ResponseStatusException ex = assertThrows(ResponseStatusException.class,
-                () -> reservationService.creer(requete(8, 10), personnel));
-
-        assertEquals(HttpStatus.FORBIDDEN, ex.getStatusCode());
-        // Le refus doit arriver AVANT tout accès à la base
-        verifyNoInteractions(salleRepository, reservationRepository, disponibiliteService);
-    }
-
-    @Test
-    @DisplayName("RG-BOOK-05 : heure de fin avant l'heure de début -> 400")
-    void RG_BOOK_05_fin_avant_debut_est_refusee() {
-        ResponseStatusException ex = assertThrows(ResponseStatusException.class,
-                () -> reservationService.creer(requete(10, 8), etudiant));
-
-        assertEquals(HttpStatus.BAD_REQUEST, ex.getStatusCode());
-        verifyNoInteractions(salleRepository, reservationRepository, disponibiliteService);
-    }
-
-    @Test
-    @DisplayName("RG-BOOK-05 : heure de fin égale à l'heure de début -> 400")
-    void RG_BOOK_05_fin_egale_debut_est_refusee() {
-        ResponseStatusException ex = assertThrows(ResponseStatusException.class,
-                () -> reservationService.creer(requete(10, 10), etudiant));
-
-        assertEquals(HttpStatus.BAD_REQUEST, ex.getStatusCode());
-        verifyNoInteractions(salleRepository, reservationRepository, disponibiliteService);
-    }
-
-    @Test
-    @DisplayName("Une réservation dans le passé est refusée (400)")
-    void reservation_dans_le_passe_est_refusee() {
-        ReservationRequest passee = new ReservationRequest(SALLE_ID, LocalDate.now().minusDays(1),
-                LocalTime.of(8, 0), LocalTime.of(10, 0), "Révision");
-
-        ResponseStatusException ex = assertThrows(ResponseStatusException.class,
-                () -> reservationService.creer(passee, etudiant));
-
-        assertEquals(HttpStatus.BAD_REQUEST, ex.getStatusCode());
-        verifyNoInteractions(salleRepository, reservationRepository, disponibiliteService);
-    }
-
-    @Test
-    @DisplayName("RG-BOOK-04 : salle inexistante -> 404")
-    void salle_inexistante_renvoie_404() {
-        when(salleRepository.findByIdForUpdate(SALLE_ID)).thenReturn(Optional.empty());
-
-        ResponseStatusException ex = assertThrows(ResponseStatusException.class,
-                () -> reservationService.creer(requete(8, 10), etudiant));
-
-        assertEquals(HttpStatus.NOT_FOUND, ex.getStatusCode());
-        verify(reservationRepository, never()).save(any());
-    }
-
-    @Test
-    @DisplayName("RG-BOOK-06 : créneau occupé -> 409 avec le motif, rien n'est enregistré")
-    void RG_BOOK_06_creneau_occupe_est_refuse_avec_un_message() {
-        when(salleRepository.findByIdForUpdate(SALLE_ID)).thenReturn(Optional.of(salle));
-        when(disponibiliteService.motifOccupation(eq(SALLE_ID), eq(demain), any(), any()))
-                .thenReturn(Optional.of("La salle est occupée par un cours."));
-
-        ResponseStatusException ex = assertThrows(ResponseStatusException.class,
-                () -> reservationService.creer(requete(8, 10), etudiant));
-
-        assertEquals(HttpStatus.CONFLICT, ex.getStatusCode());
-        assertEquals("La salle est occupée par un cours.", ex.getReason());
-        verify(reservationRepository, never()).save(any());
-    }
-
-    @Test
-    @DisplayName("Concurrence : la salle est chargée avec le verrou pessimiste")
-    void la_salle_est_chargee_avec_le_verrou() {
-        preparerSalleLibre();
-
-        reservationService.creer(requete(8, 10), etudiant);
-
-        verify(salleRepository).findByIdForUpdate(SALLE_ID);
-        // findById ne pose pas de verrou : on ne doit jamais l'utiliser ici
-        verify(salleRepository, never()).findById(any());
-    }
-
-    @Test
-    @DisplayName("Les données enregistrées sont correctes (dates, motif nettoyé, statut)")
-    void la_reservation_enregistree_contient_les_bonnes_donnees() {
-        preparerSalleLibre();
-        ReservationRequest req = new ReservationRequest(SALLE_ID, demain,
-                LocalTime.of(14, 0), LocalTime.of(16, 0), "  Réunion de groupe  ");
-
-        reservationService.creer(req, etudiant);
+        service.creer(request, etudiant);
 
         ArgumentCaptor<Reservation> captor = ArgumentCaptor.forClass(Reservation.class);
         verify(reservationRepository).save(captor.capture());
-        Reservation enregistree = captor.getValue();
-
-        assertEquals(StatutReservation.CONFIRMEE, enregistree.getStatut());
-        assertEquals("Réunion de groupe", enregistree.getMotif());
-        assertEquals(demain.atTime(14, 0), enregistree.getDateDebut());
-        assertEquals(demain.atTime(16, 0), enregistree.getDateFin());
-        assertEquals(etudiant, enregistree.getUtilisateur());
-        assertEquals(salle, enregistree.getSalle());
-    }
-
-    // =============== mesReservations() ===============
-
-    @Test
-    @DisplayName("RG-BOOK-02 : la liste est demandée avec l'id de l'utilisateur connecté uniquement")
-    void RG_BOOK_02_mes_reservations_utilise_l_id_de_l_utilisateur() {
-        Reservation r1 = reservation(1L, etudiant, StatutReservation.CONFIRMEE, demain.atTime(8, 0));
-        Reservation r2 = reservation(2L, etudiant, StatutReservation.ANNULEE, demain.plusDays(1).atTime(14, 0));
-        when(reservationRepository.findByUtilisateurId(1L)).thenReturn(List.of(r1, r2));
-
-        List<ReservationDto> resultat = reservationService.mesReservations(etudiant);
-
-        assertEquals(2, resultat.size());
-        assertEquals(1L, resultat.get(0).id());
-        assertEquals("ANNULEE", resultat.get(1).statut());
-        verify(reservationRepository).findByUtilisateurId(1L);
-        verifyNoMoreInteractions(reservationRepository); // aucune autre lecture possible
+        ReservationPonctuelle saved = (ReservationPonctuelle) captor.getValue();
+        assertEquals(StatutReservation.EN_ATTENTE, saved.getStatut());
+        assertEquals("Réunion projet", saved.getMotif());
+        assertEquals(date, saved.getDate());
+        assertEquals(etudiant, saved.getUtilisateur());
+        verify(salleRepository).findByIdForUpdate(7L);
     }
 
     @Test
-    @DisplayName("Un étudiant sans réservation reçoit une liste vide")
-    void mes_reservations_vide() {
-        when(reservationRepository.findByUtilisateurId(1L)).thenReturn(List.of());
-
-        assertEquals(0, reservationService.mesReservations(etudiant).size());
-    }
-
-    // =============== annuler() ===============
-
-    @Test
-    @DisplayName("RG-BOOK-03 : l'étudiant annule sa propre réservation")
-    void RG_BOOK_03_etudiant_annule_sa_reservation() {
-        Reservation r = reservation(5L, etudiant, StatutReservation.CONFIRMEE, demain.atTime(8, 0));
-        when(reservationRepository.findById(5L)).thenReturn(Optional.of(r));
-
-        ReservationDto dto = reservationService.annuler(5L, etudiant);
-
-        assertEquals("ANNULEE", dto.statut());
-        assertEquals(StatutReservation.ANNULEE, r.getStatut());
-    }
-
-    @Test
-    @DisplayName("RG-BOOK-03 : annuler la réservation d'un autre étudiant -> 403")
-    void RG_BOOK_03_on_ne_peut_pas_annuler_la_reservation_d_un_autre() {
-        Etudiant autre = new Etudiant();
-        autre.setId(2L);
-        autre.setRole(Role.ETUDIANT);
-        Reservation r = reservation(5L, etudiant, StatutReservation.CONFIRMEE, demain.atTime(8, 0));
-        when(reservationRepository.findById(5L)).thenReturn(Optional.of(r));
-
-        ResponseStatusException ex = assertThrows(ResponseStatusException.class,
-                () -> reservationService.annuler(5L, autre));
-
-        assertEquals(HttpStatus.FORBIDDEN, ex.getStatusCode());
-        assertEquals(StatutReservation.CONFIRMEE, r.getStatut()); // inchangée
+    void verifieChaqueOccurrenceRecurrenteEtAgregeToutesLesDatesEnConflit() {
+        LocalDate start = LocalDate.now().plusDays(8);
+        while (start.getDayOfWeek().getValue() != 1) start = start.plusDays(1);
+        LocalDate end = start.plusDays(14);
+        AnneeUniversitaire year = new AnneeUniversitaire();
+        year.setId(3L);
+        year.setDateDebut(start.minusDays(30));
+        year.setDateFin(end.plusDays(30));
+        when(salleRepository.findByIdForUpdate(7L)).thenReturn(Optional.of(salle));
+        when(anneeRepository.findById(3L)).thenReturn(Optional.of(year));
+        when(disponibiliteService.motifOccupation(eq(7L), any(), any(), any()))
+                .thenReturn(Optional.empty(), Optional.of("Cours"), Optional.empty());
+        ReservationRequest request = new ReservationRequest(7L, TypeReservation.RECURRENTE, null,
+                LocalTime.of(10, 0), LocalTime.of(11, 0), start, end, "HEBDOMADAIRE",
+                List.of("MONDAY"), 3L, 10, "Réunion récurrente", TypeActivite.REUNION,
+                List.of(), List.of(), null);
+        ResponseStatusException error = assertThrows(ResponseStatusException.class, () -> service.creer(request, etudiant));
+        assertEquals(HttpStatus.CONFLICT, error.getStatusCode());
+        org.junit.jupiter.api.Assertions.assertTrue(error.getReason().contains(start.plusDays(7).toString()));
+        verify(disponibiliteService, org.mockito.Mockito.times(3)).motifOccupation(eq(7L), any(), any(), any());
+        verify(reservationRepository, never()).save(any());
     }
 
     @Test
-    @DisplayName("Annuler une réservation inexistante -> 404")
-    void annuler_reservation_inexistante() {
-        when(reservationRepository.findById(99L)).thenReturn(Optional.empty());
-
-        ResponseStatusException ex = assertThrows(ResponseStatusException.class,
-                () -> reservationService.annuler(99L, etudiant));
-
-        assertEquals(HttpStatus.NOT_FOUND, ex.getStatusCode());
+    void unEtudiantNePeutPasConsulterUneReservationAutre() {
+        Etudiant other = new Etudiant(); other.setId(43L); other.setRole(Role.ETUDIANT);
+        ReservationPonctuelle reservation = new ReservationPonctuelle();
+        reservation.setId(12L); reservation.setUtilisateur(etudiant);
+        when(reservationRepository.findById(12L)).thenReturn(Optional.of(reservation));
+        ResponseStatusException error = assertThrows(ResponseStatusException.class,
+                () -> service.detail(12L, other, false));
+        assertEquals(HttpStatus.FORBIDDEN, error.getStatusCode());
     }
 
     @Test
-    @DisplayName("Annuler une réservation déjà annulée -> 400")
-    void annuler_deux_fois_est_refuse() {
-        Reservation r = reservation(5L, etudiant, StatutReservation.ANNULEE, demain.atTime(8, 0));
-        when(reservationRepository.findById(5L)).thenReturn(Optional.of(r));
+    void unRefusSansMotifEstRejeteEtUnNonAdminNePeutPasPrendreUneDecision() {
+        Administrateur admin = new Administrateur();
+        admin.setId(1L);
+        admin.setRole(Role.ADMIN);
+        ResponseStatusException missingReason = assertThrows(ResponseStatusException.class,
+                () -> service.refuser(12L, "  ", admin));
+        assertEquals(HttpStatus.BAD_REQUEST, missingReason.getStatusCode());
 
-        ResponseStatusException ex = assertThrows(ResponseStatusException.class,
-                () -> reservationService.annuler(5L, etudiant));
-
-        assertEquals(HttpStatus.BAD_REQUEST, ex.getStatusCode());
+        ResponseStatusException forbidden = assertThrows(ResponseStatusException.class,
+                () -> service.accepter(12L, etudiant));
+        assertEquals(HttpStatus.FORBIDDEN, forbidden.getStatusCode());
+        verifyNoInteractions(reservationRepository);
     }
 
     @Test
-    @DisplayName("Annuler une réservation REFUSEE -> 400")
-    void annuler_une_reservation_refusee_est_refuse() {
-        Reservation r = reservation(5L, etudiant, StatutReservation.REFUSEE, demain.atTime(8, 0));
-        when(reservationRepository.findById(5L)).thenReturn(Optional.of(r));
+    void unEnseignantNePeutPasCreerUneReservationRecurrente() {
+        Enseignant professeur = new Enseignant();
+        professeur.setId(77L);
+        professeur.setRole(Role.PROF);
+        ReservationRequest request = new ReservationRequest(7L, TypeReservation.RECURRENTE, null,
+                LocalTime.of(10, 0), LocalTime.of(11, 0), LocalDate.now().plusDays(5),
+                LocalDate.now().plusDays(30), "HEBDOMADAIRE", List.of("MONDAY"), 3L, 10,
+                "Récurrence interdite", TypeActivite.REUNION_PEDAGOGIQUE, List.of(), List.of(), null);
 
-        ResponseStatusException ex = assertThrows(ResponseStatusException.class,
-                () -> reservationService.annuler(5L, etudiant));
-
-        assertEquals(HttpStatus.BAD_REQUEST, ex.getStatusCode());
+        ResponseStatusException error = assertThrows(ResponseStatusException.class,
+                () -> service.creer(request, professeur));
+        assertEquals(HttpStatus.FORBIDDEN, error.getStatusCode());
+        verifyNoInteractions(salleRepository, reservationRepository);
     }
 
     @Test
-    @DisplayName("Une réservation déjà commencée ne peut plus être annulée -> 400")
-    void annuler_une_reservation_commencee_est_refuse() {
-        Reservation r = reservation(5L, etudiant, StatutReservation.CONFIRMEE,
-                LocalDateTime.now().minusHours(1));
-        when(reservationRepository.findById(5L)).thenReturn(Optional.of(r));
+    void unExamenSansClasseEstRefusePourUnEnseignant() {
+        Enseignant professeur = new Enseignant();
+        professeur.setId(77L);
+        professeur.setRole(Role.PROF);
+        ReservationRequest request = new ReservationRequest(7L, TypeReservation.PONCTUELLE,
+                LocalDate.now().plusDays(5), LocalTime.of(10, 0), LocalTime.of(11, 0),
+                null, null, null, List.of(), null, 10, "Examen", TypeActivite.EXAMEN,
+                List.of(), List.of(), null);
 
-        ResponseStatusException ex = assertThrows(ResponseStatusException.class,
-                () -> reservationService.annuler(5L, etudiant));
+        ResponseStatusException error = assertThrows(ResponseStatusException.class,
+                () -> service.creer(request, professeur));
+        assertEquals(HttpStatus.BAD_REQUEST, error.getStatusCode());
+        verifyNoInteractions(salleRepository, reservationRepository);
+    }
 
-        assertEquals(HttpStatus.BAD_REQUEST, ex.getStatusCode());
-        assertEquals(StatutReservation.CONFIRMEE, r.getStatut());
+    @Test
+    void unEtudiantNePeutPasDemanderUnExamen() {
+        ReservationRequest request = new ReservationRequest(7L, TypeReservation.PONCTUELLE,
+                LocalDate.now().plusDays(5), LocalTime.of(10, 0), LocalTime.of(11, 0),
+                null, null, null, List.of(), null, 10, "Examen", TypeActivite.EXAMEN,
+                List.of(), List.of(), null);
+
+        ResponseStatusException error = assertThrows(ResponseStatusException.class,
+                () -> service.creer(request, etudiant));
+        assertEquals(HttpStatus.FORBIDDEN, error.getStatusCode());
+        verifyNoInteractions(salleRepository, reservationRepository);
+    }
+
+    @Test
+    void annulerUneOccurrenceEnAttenteNeModifiePasLesAutres() {
+        ReservationRecurrente reservation = new ReservationRecurrente();
+        reservation.setId(100L);
+        reservation.setUtilisateur(etudiant);
+        reservation.setSalle(salle);
+        reservation.setStatut(StatutReservation.EN_ATTENTE);
+        OccurrenceReservation first = occurrence(1L, LocalDate.now().plusDays(5), StatutReservation.EN_ATTENTE);
+        OccurrenceReservation second = occurrence(2L, LocalDate.now().plusDays(12), StatutReservation.EN_ATTENTE);
+        reservation.getOccurrences().add(first);
+        reservation.getOccurrences().add(second);
+        when(reservationRepository.findByIdForUpdate(100L)).thenReturn(Optional.of(reservation));
+        when(historiqueRepository.save(any(Historique.class))).thenAnswer(invocation -> {
+            Historique historique = invocation.getArgument(0);
+            historique.setId(50L);
+            return historique;
+        });
+
+        service.annulerOuDemanderAnnulation(100L, etudiant, new AnnulationReservationRequest(1L, "UNIQUE"));
+
+        assertEquals(StatutReservation.ANNULEE, first.getStatut());
+        assertEquals(StatutReservation.EN_ATTENTE, second.getStatut());
+        assertEquals(StatutReservation.EN_ATTENTE, reservation.getStatut());
+    }
+
+    @Test
+    void accepterUneRecurrenceNeReactivePasUneOccurrenceDejaAnnulee() {
+        ReservationRecurrente reservation = new ReservationRecurrente();
+        reservation.setId(100L);
+        reservation.setUtilisateur(etudiant);
+        reservation.setSalle(salle);
+        reservation.setStatut(StatutReservation.EN_ATTENTE);
+        reservation.setTypeActivite(TypeActivite.REUNION);
+        OccurrenceReservation first = occurrence(1L, LocalDate.now().plusDays(5), StatutReservation.ANNULEE);
+        OccurrenceReservation second = occurrence(2L, LocalDate.now().plusDays(12), StatutReservation.EN_ATTENTE);
+        reservation.getOccurrences().add(first);
+        reservation.getOccurrences().add(second);
+        when(reservationRepository.findByIdForUpdate(100L)).thenReturn(Optional.of(reservation));
+        when(salleRepository.findByIdForUpdate(7L)).thenReturn(Optional.of(salle));
+        when(disponibiliteService.motifOccupation(eq(7L), any(), any(), any(), eq(100L), eq(false)))
+                .thenReturn(Optional.empty());
+        Administrateur admin = new Administrateur();
+        admin.setId(1L);
+        admin.setRole(Role.ADMIN);
+
+        service.accepter(100L, admin);
+
+        assertEquals(StatutReservation.ANNULEE, first.getStatut());
+        assertEquals(StatutReservation.ACCEPTEE, second.getStatut());
+        assertEquals(StatutReservation.ACCEPTEE, reservation.getStatut());
+    }
+
+    private OccurrenceReservation occurrence(Long id, LocalDate date, StatutReservation statut) {
+        OccurrenceReservation occurrence = new OccurrenceReservation();
+        occurrence.setId(id);
+        occurrence.setDate(date);
+        occurrence.setHeureDebut(LocalTime.of(10, 0));
+        occurrence.setHeureFin(LocalTime.of(11, 0));
+        occurrence.setStatut(statut);
+        return occurrence;
+    }
+
+    private ReservationRequest request(LocalDate date, String start, String end, int participants) {
+        return new ReservationRequest(7L, TypeReservation.PONCTUELLE, date,
+                LocalTime.parse(start), LocalTime.parse(end), null, null, null, List.of(), null,
+                participants, "Réunion", TypeActivite.REUNION, List.of(), List.of(), null);
     }
 }

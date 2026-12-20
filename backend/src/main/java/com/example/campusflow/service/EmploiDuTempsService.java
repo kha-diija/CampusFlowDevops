@@ -11,8 +11,10 @@ import com.example.campusflow.entity.Classe;
 import com.example.campusflow.entity.CoursProgramme;
 import com.example.campusflow.entity.EmploiDuTemps;
 import com.example.campusflow.entity.Enseignant;
+import com.example.campusflow.entity.Etudiant;
 import com.example.campusflow.entity.Reservation;
 import com.example.campusflow.entity.Salle;
+import com.example.campusflow.entity.Utilisateur;
 import com.example.campusflow.enums.StatutReservation;
 import com.example.campusflow.repository.AnneeUniversitaireRepository;
 import com.example.campusflow.repository.ClasseRepository;
@@ -24,6 +26,7 @@ import com.example.campusflow.repository.SalleRepository;
 import jakarta.servlet.http.HttpServletRequest;
 import java.io.BufferedReader;
 import java.io.StringReader;
+import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.LocalTime;
 import java.time.format.DateTimeParseException;
@@ -53,6 +56,7 @@ public class EmploiDuTempsService {
     private final EnseignantRepository enseignantRepository;
     private final SalleRepository salleRepository;
     private final ReservationRepository reservationRepository;
+    private final AuditService auditService;
 
     @Transactional(readOnly = true)
     public List<EmploiDuTempsResponse> findAll() {
@@ -78,6 +82,59 @@ public class EmploiDuTempsService {
             .filter(c -> matiere == null || c.getMatiere().toLowerCase(Locale.ROOT).contains(matiere.toLowerCase(Locale.ROOT)))
             .map(this::toCoursResponse)
             .toList();
+    }
+
+    @Transactional(readOnly = true)
+    public List<CoursProgrammeResponse> mesCours(Utilisateur utilisateur, Long anneeUniversitaireId) {
+        if (utilisateur == null) {
+            return List.of();
+        }
+        List<EmploiDuTemps> emplois = emploiDuTempsRepository.findAll();
+        if (anneeUniversitaireId != null) {
+            Long anneeId = anneeUniversitaireId;
+            emplois = emplois.stream()
+                .filter(emploi -> emploi.getAnneeUniversitaire() != null
+                    && anneeId.equals(emploi.getAnneeUniversitaire().getId()))
+                .toList();
+        }
+        java.util.Map<Long, EmploiDuTemps> derniersParAnnee = new java.util.LinkedHashMap<>();
+        for (EmploiDuTemps emploi : emplois) {
+            if (emploi.getAnneeUniversitaire() == null) {
+                continue;
+            }
+            Long anneeId = emploi.getAnneeUniversitaire().getId();
+            EmploiDuTemps existing = derniersParAnnee.get(anneeId);
+            if (existing == null || emploi.getVersion() > existing.getVersion()) {
+                derniersParAnnee.put(anneeId, emploi);
+            }
+        }
+        LocalDate today = LocalDate.now();
+        java.util.Collection<EmploiDuTemps> selection = derniersParAnnee.values().stream()
+            .filter(emploi -> emploi.getAnneeUniversitaire().getDateDebut() == null
+                || emploi.getAnneeUniversitaire().getDateFin() == null
+                || (!today.isBefore(emploi.getAnneeUniversitaire().getDateDebut())
+                    && !today.isAfter(emploi.getAnneeUniversitaire().getDateFin())))
+            .toList();
+        if (selection.isEmpty()) {
+            selection = derniersParAnnee.values();
+        }
+        List<CoursProgrammeResponse> result = new ArrayList<>();
+        for (EmploiDuTemps emploi : selection) {
+            for (CoursProgramme cours : coursProgrammeRepository.findByEmploiDuTempsId(emploi.getId())) {
+                boolean autorise = switch (utilisateur.getRole()) {
+                    case PROF -> cours.getEnseignant() != null
+                        && utilisateur.getId().equals(cours.getEnseignant().getId());
+                    case ETUDIANT -> utilisateur instanceof Etudiant etudiant
+                        && cours.getClasse() != null
+                        && etudiant.getClasses().stream().anyMatch(classe -> classe.getId().equals(cours.getClasse().getId()));
+                    default -> false;
+                };
+                if (autorise) {
+                    result.add(toCoursResponse(cours));
+                }
+            }
+        }
+        return result;
     }
 
     @Transactional(readOnly = true)
@@ -232,6 +289,9 @@ public class EmploiDuTempsService {
         }
 
         EmploiDuTemps saved = emploiDuTempsRepository.save(emploi);
+        auditService.enregistrerAction("EMPLOI_DU_TEMPS_IMPORTE:" + saved.getId(), null,
+            "ANNEE=" + annee.getLibelle() + ";VERSION=" + saved.getVersion()
+                + ";COURS=" + saved.getCoursProgrammes().size());
         return toResponse(saved);
     }
 

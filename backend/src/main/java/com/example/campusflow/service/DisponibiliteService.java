@@ -1,80 +1,154 @@
-// service/DisponibiliteService.java
 package com.example.campusflow.service;
 
+import com.example.campusflow.dto.OccupationDto;
+import com.example.campusflow.entity.AffectationAnnuelle;
+import com.example.campusflow.entity.CoursProgramme;
+import com.example.campusflow.entity.OccurrenceReservation;
+import com.example.campusflow.entity.Reservation;
+import com.example.campusflow.entity.ReservationPonctuelle;
+import com.example.campusflow.entity.ReservationRecurrente;
 import com.example.campusflow.enums.StatutReservation;
-import com.example.campusflow.repository.CreneauCoursRepository;
-import com.example.campusflow.repository.IndisponibiliteSalleRepository;
+import com.example.campusflow.repository.AffectationAnnuelleRepository;
+import com.example.campusflow.repository.CoursProgrammeRepository;
+import com.example.campusflow.repository.IncidentRepository;
 import com.example.campusflow.repository.ReservationRepository;
+import java.time.DayOfWeek;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.LocalTime;
+import java.util.ArrayList;
+import java.util.Collection;
+import java.util.Comparator;
+import java.util.List;
 import java.util.Optional;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
-import com.example.campusflow.dto.OccupationDto;
-import java.util.Comparator;
-import java.util.List;
 import org.springframework.transaction.annotation.Transactional;
 
 @Service
 @RequiredArgsConstructor
 public class DisponibiliteService {
 
-    private final CreneauCoursRepository cours;
-    private final IndisponibiliteSalleRepository indisponibilites;
-    private final ReservationRepository reservations;
+    private static final Collection<StatutReservation> BLOQUANTS = List.of(
+            StatutReservation.EN_ATTENTE, StatutReservation.ACCEPTEE);
+    private final CoursProgrammeRepository coursRepository;
+    private final AffectationAnnuelleRepository affectationRepository;
+    private final IncidentRepository incidentRepository;
+    private final ReservationRepository reservationRepository;
 
-    /** Renvoie le motif d'occupation, ou vide si la salle est libre (RG-BOOK-07, 08, 09). */
+    @Transactional(readOnly = true)
     public Optional<String> motifOccupation(Long salleId, LocalDate date, LocalTime debut, LocalTime fin) {
-        LocalDateTime d = date.atTime(debut);
-        LocalDateTime f = date.atTime(fin);
+        return motifOccupation(salleId, date, debut, fin, null);
+    }
 
-        if (cours.existsBySalleIdAndDateAndHeureDebutLessThanAndHeureFinGreaterThan(salleId, date, fin, debut)) {
-            return Optional.of("La salle est occupée par un cours sur ce créneau.");
+    @Transactional(readOnly = true)
+    public Optional<String> motifOccupation(Long salleId, LocalDate date, LocalTime debut, LocalTime fin,
+                                             Long reservationExclue) {
+        return motifOccupation(salleId, date, debut, fin, reservationExclue, true);
+    }
+
+    @Transactional(readOnly = true)
+    public Optional<String> motifOccupation(Long salleId, LocalDate date, LocalTime debut, LocalTime fin,
+                                             Long reservationExclue, boolean demandesEnAttenteBloquantes) {
+        for (CoursProgramme cours : coursRepository.findSchedulesForRoom(salleId)) {
+            if (coursActifLe(cours, date) && jourCorrespond(cours.getJour(), date.getDayOfWeek())
+                    && chevauche(debut, fin, cours.getHeureDebut(), cours.getHeureFin())) {
+                return Optional.of("La salle est occupée par un cours officiel sur ce créneau.");
+            }
         }
-        if (indisponibilites.existsBySalleIdAndActiveTrueAndDateDebutLessThanAndDateFinGreaterThan(salleId, f, d)) {
-            return Optional.of("La salle est indisponible sur cette période.");
+        for (AffectationAnnuelle affectation : affectationRepository.findBySalleId(salleId)) {
+            if (!date.isBefore(affectation.getDateDebut()) && !date.isAfter(affectation.getDateFin())
+                    && jourCorrespond(affectation.getJourSemaine(), date.getDayOfWeek())
+                    && chevauche(debut, fin, affectation.getHeureDebut(), affectation.getHeureFin())) {
+                return Optional.of("La salle est affectée à un club sur ce créneau.");
+            }
         }
-        if (reservations.existsBySalleIdAndStatutAndDateDebutLessThanAndDateFinGreaterThan(
-                salleId, StatutReservation.CONFIRMEE, f, d)) {
-            return Optional.of("Ce créneau est déjà réservé.");
+        if (incidentRepository.existsBySalleIdAndBloquantTrue(salleId)) {
+            return Optional.of("La salle reste bloquée par un incident nécessitant une levée administrative.");
+        }
+        Collection<StatutReservation> statuts = demandesEnAttenteBloquantes
+            ? BLOQUANTS : List.of(StatutReservation.ACCEPTEE);
+        for (Reservation reservation : reservationRepository.findBySalleIdAndStatutIn(salleId, statuts)) {
+            if (reservationExclue != null && reservationExclue.equals(reservation.getId())) {
+                continue;
+            }
+            for (Plage plage : plages(reservation, date)) {
+                if (chevauche(debut, fin, plage.debut(), plage.fin())) {
+                    return Optional.of("Ce créneau chevauche une autre demande ou réservation.");
+                }
+            }
         }
         return Optional.empty();
     }
-    /**
-     * Liste les créneaux occupés d'une salle pour une journée : cours programmés, réservations confirmées
-     * et indisponibilités actives (RG-BOOK-07, 08, 09). Les périodes qui dépassent la journée sont tronquées.
-     * Aucune donnée personnelle n'est exposée (pas de nom d'étudiant ni de motif de réservation).
-     */
+
     @Transactional(readOnly = true)
     public List<OccupationDto> occupations(Long salleId, LocalDate date) {
-        LocalDateTime debutJour = date.atStartOfDay();
-        LocalDateTime finJour = date.plusDays(1).atStartOfDay();
-
-        List<OccupationDto> resultat = new java.util.ArrayList<>();
-
-        cours.findBySalleIdAndDateOrderByHeureDebutAsc(salleId, date).forEach(c ->
-                resultat.add(new OccupationDto("COURS", date, c.getHeureDebut(), c.getHeureFin(),
-                        c.getMatiere() + " · " + c.getGroupe())));
-
-        reservations.findBySalleIdAndStatutAndDateDebutLessThanAndDateFinGreaterThanOrderByDateDebutAsc(
-                salleId, StatutReservation.CONFIRMEE, finJour, debutJour).forEach(r ->
-                resultat.add(tronquer("RESERVATION", date, r.getDateDebut(), r.getDateFin(), "Réservée")));
-
-        indisponibilites.findBySalleIdAndActiveTrueAndDateDebutLessThanAndDateFinGreaterThanOrderByDateDebutAsc(
-                salleId, finJour, debutJour).forEach(i ->
-                resultat.add(tronquer("INDISPONIBILITE", date, i.getDateDebut(), i.getDateFin(), i.getMotif())));
-
-        resultat.sort(Comparator.comparing(OccupationDto::heureDebut).thenComparing(OccupationDto::heureFin));
-        return resultat;
+        List<OccupationDto> result = new ArrayList<>();
+        for (CoursProgramme cours : coursRepository.findSchedulesForRoom(salleId)) {
+            if (coursActifLe(cours, date) && jourCorrespond(cours.getJour(), date.getDayOfWeek())) {
+                result.add(new OccupationDto("COURS", date, cours.getHeureDebut(), cours.getHeureFin(), cours.getMatiere()));
+            }
+        }
+        for (AffectationAnnuelle affectation : affectationRepository.findBySalleId(salleId)) {
+            if (!date.isBefore(affectation.getDateDebut()) && !date.isAfter(affectation.getDateFin())
+                    && jourCorrespond(affectation.getJourSemaine(), date.getDayOfWeek())) {
+                result.add(new OccupationDto("INDISPONIBILITE", date, affectation.getHeureDebut(),
+                        affectation.getHeureFin(), "Affectation annuelle"));
+            }
+        }
+        for (Reservation reservation : reservationRepository.findBySalleIdAndStatutIn(salleId, BLOQUANTS)) {
+            for (Plage plage : plages(reservation, date)) {
+                result.add(new OccupationDto("RESERVATION", date, plage.debut(), plage.fin(), "Réservée"));
+            }
+        }
+        if (incidentRepository.existsBySalleIdAndBloquantTrue(salleId)) {
+            result.add(new OccupationDto("INCIDENT", date, LocalTime.MIN, LocalTime.MAX,
+                "Salle bloquée par un incident — levée administrative requise"));
+        }
+        result.sort(Comparator.comparing(OccupationDto::heureDebut));
+        return result;
     }
 
-    private OccupationDto tronquer(String type, LocalDate jour, LocalDateTime debut, LocalDateTime fin, String libelle) {
-        LocalDateTime debutJour = jour.atStartOfDay();
-        LocalDateTime finJour = jour.plusDays(1).atStartOfDay();
-        LocalTime heureDebut = debut.isBefore(debutJour) ? LocalTime.MIDNIGHT : debut.toLocalTime();
-        LocalTime heureFin = fin.isBefore(finJour) ? fin.toLocalTime() : LocalTime.of(23, 59);
-        return new OccupationDto(type, jour, heureDebut, heureFin, libelle);
+    @Transactional(readOnly = true)
+    public boolean salleBloqueeParIncident(Long salleId) {
+        return incidentRepository.existsBySalleIdAndBloquantTrue(salleId);
     }
-    
+
+    private boolean coursActifLe(CoursProgramme cours, LocalDate date) {
+        LocalDate debut = cours.getEmploiDuTemps().getAnneeUniversitaire().getDateDebut();
+        LocalDate fin = cours.getEmploiDuTemps().getAnneeUniversitaire().getDateFin();
+        return (debut == null || !date.isBefore(debut)) && (fin == null || !date.isAfter(fin));
+    }
+
+    private List<Plage> plages(Reservation reservation, LocalDate date) {
+        List<Plage> result = new ArrayList<>();
+        if (reservation instanceof ReservationPonctuelle ponctuelle && date.equals(ponctuelle.getDate())) {
+            result.add(new Plage(ponctuelle.getHeureDebut(), ponctuelle.getHeureFin()));
+        } else if (reservation instanceof ReservationRecurrente recurrente) {
+            for (OccurrenceReservation occurrence : recurrente.getOccurrences()) {
+                if (date.equals(occurrence.getDate()) && occurrence.getStatut() != StatutReservation.ANNULEE
+                    && occurrence.getStatut() != StatutReservation.REFUSEE) {
+                    result.add(new Plage(occurrence.getHeureDebut(), occurrence.getHeureFin()));
+                }
+            }
+        }
+        return result;
+    }
+
+    private boolean chevauche(LocalTime debutA, LocalTime finA, LocalTime debutB, LocalTime finB) {
+        return debutA.isBefore(finB) && finA.isAfter(debutB);
+    }
+
+    private boolean jourCorrespond(String jour, DayOfWeek day) {
+        if (jour == null) return false;
+        String normalise = jour.trim().toUpperCase(java.util.Locale.ROOT);
+        String francais = switch (day) {
+            case MONDAY -> "LUNDI"; case TUESDAY -> "MARDI"; case WEDNESDAY -> "MERCREDI";
+            case THURSDAY -> "JEUDI"; case FRIDAY -> "VENDREDI"; case SATURDAY -> "SAMEDI"; case SUNDAY -> "DIMANCHE";
+        };
+        return normalise.equals(francais) || normalise.equals(day.name())
+                || normalise.equals(francais.substring(0, 3)) || normalise.equals(day.name().substring(0, 3));
+    }
+
+    private record Plage(LocalTime debut, LocalTime fin) { }
 }

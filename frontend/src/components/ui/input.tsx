@@ -29,7 +29,7 @@ export const Input = React.forwardRef<HTMLInputElement, InputProps>(
             ref={ref}
             type={shouldShowPassword && showPassword ? 'text' : type}
             className={cn(
-              'w-full rounded-xl border border-border bg-[#0D0D0D] px-3 py-3 text-sm text-text-primary placeholder:text-text-muted focus:border-brand-orange focus:outline-none focus:ring-2 focus:ring-brand-orange/30 disabled:cursor-not-allowed disabled:opacity-50',
+              'w-full rounded-xl border border-border bg-bg-surface px-3 py-3 text-sm text-text-primary placeholder:text-text-muted focus:border-brand-orange focus:outline-none focus:ring-2 focus:ring-brand-orange/30 disabled:cursor-not-allowed disabled:opacity-50',
               icon ? 'pl-10' : '',
               shouldShowPassword ? 'pr-10' : '',
               error ? 'border-error/60' : '',
@@ -74,7 +74,7 @@ export function SearchInput({ value, onChange, placeholder = 'Rechercher...', cl
         value={value}
         onChange={(event) => onChange?.(event.target.value)}
         placeholder={placeholder}
-        className="w-full rounded-full border border-border bg-[#0D0D0D] py-2.5 pl-10 pr-10 text-sm text-text-primary placeholder:text-text-muted focus:border-brand-orange focus:outline-none focus:ring-2 focus:ring-brand-orange/30"
+        className="w-full rounded-full border border-border bg-bg-surface py-2.5 pl-10 pr-10 text-sm text-text-primary placeholder:text-text-muted focus:border-brand-orange focus:outline-none focus:ring-2 focus:ring-brand-orange/30"
       />
       <span className="absolute right-3 top-1/2 -translate-y-1/2 rounded-md border border-border bg-white/5 px-1.5 py-0.5 text-[10px] uppercase tracking-[0.18em] text-text-secondary">
         ⌘K

@@ -18,7 +18,7 @@ export function PersonnelDashboardPage() {
   })
 
   const stats = data && [
-    { label: 'Salles libres', value: data.sallesLibres, hint: `sur ${data.totalSalles} salles`, icon: <DoorOpen className="h-5 w-5" />, to: '/disponibilites' },
+    { label: 'Salles libres', value: data.sallesLibres, hint: `sur ${data.totalSalles} salles`, icon: <DoorOpen className="h-5 w-5" />, to: '/salles' },
     { label: 'Salles occupées', value: data.sallesOccupees, hint: 'en ce moment', icon: <DoorClosed className="h-5 w-5" />, to: '/occupations' },
     { label: 'Cours aujourd\'hui', value: data.coursAujourdhui, hint: 'créneaux programmés', icon: <CalendarClock className="h-5 w-5" />, to: '/occupations' },
     { label: 'Nouvelles annonces', value: data.nouvellesAnnonces, hint: '7 derniers jours', icon: <Bell className="h-5 w-5" />, to: '/annonces' },
@@ -74,7 +74,7 @@ export function PersonnelDashboardPage() {
           <div className="space-y-2">
             {[
               { to: '/salles', label: 'Explorer les salles', icon: Building2 },
-              { to: '/disponibilites', label: 'Rechercher une disponibilité', icon: CalendarSearch },
+              { to: '/salles', label: 'Rechercher une disponibilité', icon: CalendarSearch },
               { to: '/occupations', label: 'Occupation d\'une salle', icon: CalendarClock },
             ].map(({ to, label, icon: Icon }) => (
               <Link key={to} to={to} className="flex items-center gap-3 rounded-xl border border-border px-3 py-3 text-sm font-medium text-text-primary transition-colors hover:border-brand-orange/50 hover:bg-white/5">

@@ -21,7 +21,7 @@ export const Textarea = React.forwardRef<HTMLTextAreaElement, TextareaProps>(
           id={textareaId}
           ref={ref}
           className={cn(
-            'min-h-[120px] w-full rounded-xl border border-border bg-[#0D0D0D] px-3 py-3 text-sm text-text-primary placeholder:text-text-muted focus:border-brand-orange focus:outline-none focus:ring-2 focus:ring-brand-orange/30',
+            'min-h-[120px] w-full rounded-xl border border-border bg-bg-surface px-3 py-3 text-sm text-text-primary placeholder:text-text-muted focus:border-brand-orange focus:outline-none focus:ring-2 focus:ring-brand-orange/30',
             error ? 'border-error/60' : '',
             className,
           )}

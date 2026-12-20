@@ -8,6 +8,7 @@ interface AuthContextValue {
   isAuthenticated: boolean
   login: (payload: LoginRequest) => Promise<LoginResponse>
   logout: () => void
+  refreshUser: () => Promise<User | null>
   hasRole: (role: Role) => boolean
 }
 
@@ -97,6 +98,20 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     authService.logout()
   }
 
+  const refreshUser = useCallback(async () => {
+    try {
+      const currentUser = await authService.getCurrentUser()
+      setUser(currentUser)
+      const storage = localStorage.getItem(STORAGE_KEY_TOKEN) ? localStorage : sessionStorage
+      if (storage.getItem(STORAGE_KEY_TOKEN)) {
+        storage.setItem(STORAGE_KEY_USER, JSON.stringify(currentUser))
+      }
+      return currentUser
+    } catch {
+      return null
+    }
+  }, [])
+
   const hasRole = useCallback((role: Role) => user?.role === role, [user])
 
   const value = useMemo<AuthContextValue>(
@@ -106,9 +121,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       isAuthenticated: Boolean(token),
       login,
       logout,
+      refreshUser,
       hasRole,
     }),
-    [token, user, hasRole],
+    [token, user, hasRole, refreshUser],
   )
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>

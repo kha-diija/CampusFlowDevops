@@ -1,5 +1,5 @@
-import { CalendarDays, Building2, LayoutDashboard, LogOut, ShieldCheck, Users, type LucideIcon } from 'lucide-react'
-import { NavLink } from 'react-router-dom'
+import { AlertTriangle, Bell, CalendarClock, CalendarDays, Building2, History, LayoutDashboard, LogOut, Megaphone, UserRound, Users, type LucideIcon } from 'lucide-react'
+import { NavLink, useNavigate } from 'react-router-dom'
 import type { Role } from '@/types'
 import { useAuth } from '@/hooks/useAuth'
 import { Avatar } from '@/components/ui/avatar'
@@ -16,14 +16,24 @@ interface NavItem {
 
 const navItems: NavItem[] = [
   { label: 'Tableau de bord', to: '/dashboard', icon: LayoutDashboard, end: true },
+  { label: 'Salles', to: '/salles', icon: Building2 },
   { label: 'Emplois du temps', to: '/emplois', icon: CalendarDays },
+  { label: 'Mes réservations', to: '/reservations', icon: CalendarClock },
+  { label: 'Mes signalements', to: '/signalements', icon: AlertTriangle },
+  { label: 'Annonces', to: '/annonces', icon: Megaphone },
+  { label: 'Notifications', to: '/notifications', icon: Bell },
 ]
 
 const adminNavItems: NavItem[] = [
-  ...navItems,
+  { label: 'Tableau de bord', to: '/dashboard', icon: LayoutDashboard, end: true },
   { label: 'Gestion des utilisateurs', to: '/admin/users', icon: Users },
   { label: 'Gestion des salles', to: '/admin/salles', icon: Building2 },
   { label: 'Gestion des emplois du temps', to: '/admin/emplois-du-temps', icon: CalendarDays },
+  { label: 'Gestion des réservations', to: '/admin/reservations', icon: CalendarClock },
+  { label: 'Gestion des incidents', to: '/admin/incidents', icon: AlertTriangle },
+  { label: 'Gestion des annonces', to: '/admin/annonces', icon: Megaphone },
+  { label: 'Historique et audit', to: '/admin/audit', icon: History },
+  { label: 'Notifications', to: '/notifications', icon: Bell },
 ]
 
 const ROLE_LABEL: Record<Role, string> = {
@@ -33,11 +43,12 @@ const ROLE_LABEL: Record<Role, string> = {
 }
 
 export function Sidebar() {
+  const navigate = useNavigate()
   const { user, logout } = useAuth()
   const fullName = user ? `${user.prenom} ${user.nom}` : 'Utilisateur'
 
   return (
-    <aside className="sticky top-0 flex h-screen w-[270px] shrink-0 flex-col overflow-y-auto border-r border-border bg-[#090909] p-4">
+    <aside className="sticky top-0 flex h-screen w-[270px] shrink-0 flex-col overflow-y-auto border-r border-border bg-bg-surface p-4">
       <div className="mb-6 flex items-center gap-3 rounded-2xl border border-border bg-white/5 p-3">
         <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-brand-gradient text-lg font-bold text-white">C</div>
         <div>
@@ -59,7 +70,7 @@ export function Sidebar() {
           >
             {({ isActive }) => (
               <>
-                <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-black/30">
+                <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-bg-surfaceAlt">
                   <Icon className={cn('h-4 w-4', isActive && 'text-brand-orange')} />
                 </span>
                 {label}
@@ -71,8 +82,8 @@ export function Sidebar() {
       </nav>
 
       <div className="mt-auto space-y-3 border-t border-border pt-4">
-        <Button variant="secondary" className="w-full justify-between rounded-xl">
-          <span className="inline-flex items-center gap-2"><ShieldCheck className="h-4 w-4" /> Sécurité</span>
+        <Button variant="secondary" className="w-full justify-between rounded-xl" onClick={() => navigate('/profil')}>
+          <span className="inline-flex items-center gap-2"><UserRound className="h-4 w-4" /> Mon compte</span>
         </Button>
         <div className="flex items-center gap-3 rounded-2xl border border-border bg-white/5 p-3">
           <Avatar name={fullName} />

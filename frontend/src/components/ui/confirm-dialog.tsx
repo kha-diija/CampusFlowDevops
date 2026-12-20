@@ -44,7 +44,7 @@ export function ConfirmDialog({
         role="dialog"
         aria-modal="true"
         onClick={(e) => e.stopPropagation()}
-        className="w-full max-w-md rounded-2xl border border-border bg-[#0D0D0D] p-6 shadow-2xl"
+        className="w-full max-w-md rounded-2xl border border-border bg-bg-surface p-6 shadow-2xl"
       >
         <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-brand-orange/15 text-brand-orange">
           <AlertTriangle className="h-5 w-5" />

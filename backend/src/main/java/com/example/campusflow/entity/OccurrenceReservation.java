@@ -1,7 +1,10 @@
 package com.example.campusflow.entity;
 
+import com.example.campusflow.enums.StatutReservation;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
+import jakarta.persistence.EnumType;
+import jakarta.persistence.Enumerated;
 import jakarta.persistence.FetchType;
 import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
@@ -35,8 +38,9 @@ public class OccurrenceReservation {
     @Column(name = "heure_fin", nullable = false)
     private LocalTime heureFin;
 
+    @Enumerated(EnumType.STRING)
     @Column(nullable = false)
-    private String statut;
+    private StatutReservation statut;
 
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "reservation_recurrente_id", nullable = false)

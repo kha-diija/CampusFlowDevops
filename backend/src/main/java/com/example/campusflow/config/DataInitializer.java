@@ -7,6 +7,7 @@ import com.example.campusflow.entity.Enseignant;
 import com.example.campusflow.entity.Etudiant;
 import com.example.campusflow.entity.Salle;
 import com.example.campusflow.entity.Equipement;
+import com.example.campusflow.entity.Utilisateur;
 import com.example.campusflow.enums.Role;
 import com.example.campusflow.repository.AnneeUniversitaireRepository;
 import com.example.campusflow.repository.ClasseRepository;
@@ -45,7 +46,7 @@ public class DataInitializer implements CommandLineRunner {
     }
 
     private void createAdmin() {
-        if (utilisateurRepository.existsByEmail("admin@campusflow.ma")) return;
+        if (synchroniserCompteExistant("admin@campusflow.ma", "Admin@123", Administrateur.class)) return;
         Administrateur user = new Administrateur();
         user.setNom("Campus");
         user.setPrenom("Administrateur");
@@ -57,7 +58,7 @@ public class DataInitializer implements CommandLineRunner {
     }
 
     private void createProf() {
-        if (utilisateurRepository.existsByEmail("prof@campusflow.ma")) return;
+        if (synchroniserCompteExistant("prof@campusflow.ma", "Prof@123", Enseignant.class)) return;
         Enseignant user = new Enseignant();
         user.setNom("Campus");
         user.setPrenom("Professeur");
@@ -70,7 +71,7 @@ public class DataInitializer implements CommandLineRunner {
     }
 
     private void createEtudiant() {
-        if (utilisateurRepository.existsByEmail("etudiant@campusflow.ma")) return;
+        if (synchroniserCompteExistant("etudiant@campusflow.ma", "Etudiant@123", Etudiant.class)) return;
         Etudiant user = new Etudiant();
         user.setNom("Campus");
         user.setPrenom("Étudiant");
@@ -81,6 +82,28 @@ public class DataInitializer implements CommandLineRunner {
         user.setCne("ETU-001");
         user.setResponsableClasse(false);
         utilisateurRepository.save(user);
+    }
+
+    /**
+     * La base dev est persistante : si le compte seed existe déjà, son ancien mot de passe
+     * ne doit pas rendre les identifiants de démonstration affichés dans le code inutilisables.
+     */
+    private boolean synchroniserCompteExistant(String email, String motDePasse, Class<?> typeAttendu) {
+        Utilisateur user = utilisateurRepository.findByEmail(email).orElse(null);
+        if (user == null) return false;
+        if (typeAttendu.isInstance(user)) {
+            boolean modifier = false;
+            if (!passwordEncoder.matches(motDePasse, user.getMotDePasse())) {
+                user.setMotDePasse(passwordEncoder.encode(motDePasse));
+                modifier = true;
+            }
+            if (!Boolean.TRUE.equals(user.getActif())) {
+                user.setActif(true);
+                modifier = true;
+            }
+            if (modifier) utilisateurRepository.save(user);
+        }
+        return true;
     }
 
     private void createAnneesUniversitaires() {
