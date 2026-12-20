@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { Link } from 'react-router-dom'
 import {
   CalendarClock,
   CalendarCheck,
@@ -53,6 +54,8 @@ export function AdminDashboardPage() {
   }
 
   useEffect(() => {
+    // Existing initial-load pattern; state updates happen asynchronously after the request resolves.
+    // eslint-disable-next-line react-hooks/set-state-in-effect
     void loadStats()
   }, [])
 
@@ -91,11 +94,11 @@ export function AdminDashboardPage() {
             </Card>
 
             <Card className="p-5">
-              <h3 className="text-lg font-bold text-text-primary">Sections à compléter</h3>
-              <div className="mt-5 space-y-3 text-sm text-text-secondary">
-                <p>Les réservations détaillées nécessitent des endpoints Backend.</p>
-                <p>Les incidents récents nécessitent des endpoints Backend.</p>
-                <p>Les activités récentes nécessitent un historique exploitable.</p>
+              <h3 className="text-lg font-bold text-text-primary">Accès rapides</h3>
+              <div className="mt-5 grid gap-2 text-sm">
+                <Link to="/admin/reservations" className="rounded-xl border border-border px-3 py-2.5 font-medium text-text-primary transition-colors hover:border-brand-orange/50 hover:bg-white/5">Traiter les demandes de réservation</Link>
+                <Link to="/admin/annonces" className="rounded-xl border border-border px-3 py-2.5 font-medium text-text-primary transition-colors hover:border-brand-orange/50 hover:bg-white/5">Publier une annonce</Link>
+                <Link to="/admin/audit" className="rounded-xl border border-border px-3 py-2.5 font-medium text-text-primary transition-colors hover:border-brand-orange/50 hover:bg-white/5">Consulter l’historique et l’audit</Link>
               </div>
             </Card>
           </div>

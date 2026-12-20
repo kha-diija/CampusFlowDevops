@@ -18,12 +18,14 @@ export const OCCUPATION_LABEL: Record<TypeOccupation, string> = {
   COURS: 'Cours',
   RESERVATION: 'Réservation',
   INDISPONIBILITE: 'Indisponible',
+  INCIDENT: 'Incident bloquant',
 }
 
 export const OCCUPATION_STYLE: Record<TypeOccupation, { bar: string; pill: string }> = {
   COURS: { bar: 'bg-brand-orange', pill: 'bg-brand-orange/15 text-brand-orange' },
   RESERVATION: { bar: 'bg-[#D9C3AB]', pill: 'bg-[#D9C3AB]/15 text-[#D9C3AB]' },
   INDISPONIBILITE: { bar: 'bg-red-500', pill: 'bg-red-500/15 text-[#ff5a52]' },
+  INCIDENT: { bar: 'bg-red-600', pill: 'bg-red-600/20 text-red-300' },
 }
 
 /** Plages libres (≥ 15 min) entre DAY_START et DAY_END, en fusionnant les occupations qui se chevauchent. */

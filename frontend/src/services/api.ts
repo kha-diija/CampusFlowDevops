@@ -4,6 +4,7 @@ const baseURL = import.meta.env.VITE_API_URL || '/api'
 
 const api = axios.create({
   baseURL,
+  paramsSerializer: { indexes: null },
   headers: {
     'Content-Type': 'application/json',
   },
@@ -28,7 +29,7 @@ const clearStoredAuth = () => {
 api.interceptors.request.use((config: InternalAxiosRequestConfig) => {
   const token = getStoredToken()
 
-  if (token && config.headers) {
+  if (token && config.headers && !config.headers.Authorization) {
     config.headers.Authorization = `Bearer ${token}`
   }
 

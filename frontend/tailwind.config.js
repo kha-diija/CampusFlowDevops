@@ -12,15 +12,15 @@ export default {
           warm: '#D9C3AB',
         },
         bg: {
-          DEFAULT: '#000000',
-          surface: '#0A0A0A',
-          surfaceAlt: '#111111',
+          DEFAULT: 'var(--background)',
+          surface: 'var(--surface)',
+          surfaceAlt: 'var(--surface-alt)',
         },
-        border: '#333333',
+        border: 'var(--border)',
         text: {
-          primary: '#F9F9F9',
-          secondary: '#646464',
-          muted: '#A7A7A7',
+          primary: 'var(--text-primary)',
+          secondary: 'var(--text-secondary)',
+          muted: 'var(--text-muted)',
         },
         success: '#22C55E',
         error: '#C10801',
@@ -37,7 +37,7 @@ export default {
       },
       backgroundImage: {
         brandGradient:
-          'linear-gradient(135deg, rgba(0,0,0,0.96) 0%, rgba(193,8,1,0.9) 28%, rgba(241,96,1,0.82) 62%, rgba(217,195,171,0.78) 100%)',
+          'linear-gradient(135deg, rgba(193,8,1,0.96) 0%, rgba(193,8,1,0.9) 28%, rgba(241,96,1,0.84) 62%, rgba(217,195,171,0.82) 100%)',
       },
     },
   },

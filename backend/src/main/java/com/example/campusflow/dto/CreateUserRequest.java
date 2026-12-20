@@ -5,6 +5,7 @@ import jakarta.validation.constraints.Email;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
+import java.util.List;
 
 public record CreateUserRequest(
     @NotBlank String nom,
@@ -14,5 +15,11 @@ public record CreateUserRequest(
     @NotNull Role role,
     String matricule,
     String cne,
-    Boolean responsableClasse
-) {}
+    Boolean responsableClasse,
+    List<Long> classeIds
+) {
+    public CreateUserRequest(String nom, String prenom, String email, String password, Role role,
+                             String matricule, String cne, Boolean responsableClasse) {
+        this(nom, prenom, email, password, role, matricule, cne, responsableClasse, null);
+    }
+}

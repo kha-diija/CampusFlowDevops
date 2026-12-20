@@ -4,7 +4,7 @@ import { ArrowRight, Building2, CalendarCheck2, Newspaper } from 'lucide-react'
 export function AuthLayout({ children }: { children: ReactNode }) {
   return (
     <div className="grid min-h-screen bg-bg text-text-primary lg:grid-cols-[1.08fr_0.92fr]">
-      <div className="flex items-center justify-center bg-[#080808] px-6 py-12 lg:px-12">{children}</div>
+      <div className="flex items-center justify-center bg-bg-surface px-6 py-12 lg:px-12">{children}</div>
       <div className="hidden bg-brand-gradient p-10 lg:flex lg:flex-col lg:justify-between">
         <div>
           <div className="mb-8 flex items-center gap-3">

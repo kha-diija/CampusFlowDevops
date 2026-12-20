@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState, type FormEvent } from 'react'
+import { useQuery } from '@tanstack/react-query'
 import { GraduationCap, KeyRound, Pencil, Plus, Search, ShieldCheck, UserCheck, UserX, Users } from 'lucide-react'
 import { Alert } from '@/components/ui/alert'
 import { Badge } from '@/components/ui/badge'
@@ -12,6 +13,7 @@ import { Select } from '@/components/ui/select'
 import { Skeleton } from '@/components/ui/skeleton'
 import { Table } from '@/components/ui/table'
 import { adminUserService, type AdminUser } from '@/services/adminUserService'
+import { reservationService } from '@/services/reservationService'
 import type { Role } from '@/types'
 
 interface UserForm {
@@ -23,10 +25,11 @@ interface UserForm {
   matricule: string
   cne: string
   responsableClasse: boolean
+  classeIds: number[]
 }
 
 const EMPTY_FORM: UserForm = {
-  nom: '', prenom: '', email: '', password: '', role: 'ETUDIANT', matricule: '', cne: '', responsableClasse: false,
+  nom: '', prenom: '', email: '', password: '', role: 'ETUDIANT', matricule: '', cne: '', responsableClasse: false, classeIds: [],
 }
 
 export function AdminUsersPage() {
@@ -44,6 +47,7 @@ export function AdminUsersPage() {
   const [statusSaving, setStatusSaving] = useState(false)
   const [resetTarget, setResetTarget] = useState<AdminUser | null>(null)
   const [newPassword, setNewPassword] = useState('')
+  const classes = useQuery({ queryKey: ['classes', 'admin-users'], queryFn: reservationService.classes })
 
   const loadUsers = async () => {
     setLoading(true)
@@ -58,6 +62,8 @@ export function AdminUsersPage() {
   }
 
   useEffect(() => {
+    // Existing initial-load pattern; state updates happen asynchronously after the request resolves.
+    // eslint-disable-next-line react-hooks/set-state-in-effect
     void loadUsers()
   }, [])
 
@@ -86,6 +92,7 @@ export function AdminUsersPage() {
       matricule: user.matricule ?? '',
       cne: user.cne ?? '',
       responsableClasse: Boolean(user.responsableClasse),
+      classeIds: (user.classes ?? []).map((classe) => classe.id),
     })
     setFormOpen(true)
   }
@@ -104,6 +111,7 @@ export function AdminUsersPage() {
           matricule: form.role === 'PROF' ? form.matricule : undefined,
           cne: form.role === 'ETUDIANT' ? form.cne : undefined,
           responsableClasse: form.role === 'ETUDIANT' ? form.responsableClasse : undefined,
+          classeIds: form.role === 'ETUDIANT' ? form.classeIds : undefined,
         })
       } else {
         await adminUserService.create({
@@ -115,6 +123,7 @@ export function AdminUsersPage() {
           matricule: form.role === 'PROF' ? form.matricule : undefined,
           cne: form.role === 'ETUDIANT' ? form.cne : undefined,
           responsableClasse: form.role === 'ETUDIANT' ? form.responsableClasse : undefined,
+          classeIds: form.role === 'ETUDIANT' ? form.classeIds : undefined,
         })
       }
       setFormOpen(false)
@@ -168,7 +177,11 @@ export function AdminUsersPage() {
     user.email,
     <Badge key="role" variant="neutral">{user.role}</Badge>,
     <span key="specific" className="text-text-secondary">
-      {user.role === 'PROF' ? (user.matricule || '—') : user.role === 'ETUDIANT' ? (user.cne || '—') : '—'}
+      {user.role === 'PROF'
+        ? (user.matricule || '—')
+        : user.role === 'ETUDIANT'
+          ? `${user.cne || '—'}${(user.classes?.length ?? 0) > 0 ? ` · ${user.classes.map((classe) => classe.nom).join(', ')}` : ''}`
+          : '—'}
     </span>,
     <Badge key="status" variant={user.actif ? 'success' : 'danger'}>{user.actif ? 'Actif' : 'Inactif'}</Badge>,
     <div key="actions" className="flex items-center gap-1">
@@ -229,6 +242,27 @@ export function AdminUsersPage() {
           {form.role === 'ETUDIANT' && <>
             <Input label="CNE" value={form.cne} onChange={(event) => setForm({ ...form, cne: event.target.value })} required />
             <Checkbox label="Responsable de classe" checked={form.responsableClasse} onChange={(event) => setForm({ ...form, responsableClasse: event.target.checked })} />
+            <div className="space-y-2">
+              <p className="text-[10px] font-medium uppercase tracking-[0.18em] text-text-secondary">Classes de l’étudiant</p>
+              <div className="flex flex-wrap gap-3">
+                {classes.data?.map((classe) => (
+                  <label key={classe.id} className="inline-flex items-center gap-2 text-sm text-text-secondary">
+                    <input
+                      type="checkbox"
+                      checked={form.classeIds.includes(classe.id)}
+                      onChange={(event) => setForm({
+                        ...form,
+                        classeIds: event.target.checked
+                          ? [...form.classeIds, classe.id]
+                          : form.classeIds.filter((id) => id !== classe.id),
+                      })}
+                    />
+                    {classe.nom} · {classe.filiere} {classe.niveau}
+                  </label>
+                ))}
+              </div>
+              {classes.isError && <p className="text-xs text-error">Impossible de charger les classes.</p>}
+            </div>
           </>}
           <div className="flex justify-end gap-3 pt-2"><Button type="button" variant="secondary" onClick={() => setFormOpen(false)}>Annuler</Button><Button type="submit" loading={saving}>{editing ? 'Enregistrer' : 'Créer l’utilisateur'}</Button></div>
         </form>

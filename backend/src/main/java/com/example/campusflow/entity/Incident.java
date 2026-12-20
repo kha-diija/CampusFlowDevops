@@ -38,6 +38,10 @@ public class Incident {
     @Column(nullable = false)
     private StatutIncident statut = StatutIncident.NOUVEAU;
 
+    /** Blocage administratif persistant jusqu'à une levée explicite après inspection. */
+    @Column(name = "bloquant", nullable = false, columnDefinition = "boolean default true")
+    private Boolean bloquant = false;
+
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "utilisateur_id", nullable = false)
     private Utilisateur utilisateur;

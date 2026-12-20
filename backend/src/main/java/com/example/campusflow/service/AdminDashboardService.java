@@ -27,7 +27,10 @@ public class AdminDashboardService {
         long totalUtilisateurs = utilisateurRepository.count();
 
         long totalSalles = salleRepository.count();
-        long sallesDisponibles = salleRepository.countByDisponibleTrue();
+        long sallesDisponibles = salleRepository.findAll().stream()
+            .filter(salle -> Boolean.TRUE.equals(salle.getDisponible()))
+            .filter(salle -> !incidentRepository.existsBySalleIdAndBloquantTrue(salle.getId()))
+            .count();
         long reservationsEnAttente = reservationRepository.countByStatut(StatutReservation.EN_ATTENTE);
         long reservationsAcceptees = reservationRepository.countByStatut(StatutReservation.ACCEPTEE);
         long incidentsNonResolus = incidentRepository.countByStatutNot(StatutIncident.RESOLU);

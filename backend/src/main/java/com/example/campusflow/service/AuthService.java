@@ -14,6 +14,7 @@ import org.springframework.security.authentication.DisabledException;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.stereotype.Service;
 import org.springframework.web.server.ResponseStatusException;
+import java.util.Locale;
 
 @Service
 @RequiredArgsConstructor
@@ -24,7 +25,8 @@ public class AuthService {
     private final JwtService jwtService;
 
     public LoginResponse login(LoginRequest request) {
-        Utilisateur utilisateur = utilisateurRepository.findByEmail(request.email().trim())
+        String email = request.email().trim().toLowerCase(Locale.ROOT);
+        Utilisateur utilisateur = utilisateurRepository.findByEmail(email)
             .orElseThrow(() -> new ResponseStatusException(HttpStatus.UNAUTHORIZED, "E-mail ou mot de passe incorrect"));
 
         if (!Boolean.TRUE.equals(utilisateur.getActif())) {
@@ -33,7 +35,7 @@ public class AuthService {
 
         try {
             authenticationManager.authenticate(
-                new UsernamePasswordAuthenticationToken(request.email().trim(), request.password()));
+                new UsernamePasswordAuthenticationToken(email, request.password()));
         } catch (BadCredentialsException exception) {
             throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "E-mail ou mot de passe incorrect");
         } catch (DisabledException exception) {
@@ -45,7 +47,7 @@ public class AuthService {
     }
 
     public UserResponse getCurrentUser(String email) {
-        Utilisateur utilisateur = utilisateurRepository.findByEmail(email)
+        Utilisateur utilisateur = utilisateurRepository.findByEmail(email.trim().toLowerCase(Locale.ROOT))
             .orElseThrow(() -> new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Utilisateur introuvable"));
         return toResponse(utilisateur);
     }
