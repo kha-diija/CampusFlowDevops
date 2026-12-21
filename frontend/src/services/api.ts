@@ -1,5 +1,11 @@
 import axios, { type AxiosError, type InternalAxiosRequestConfig } from 'axios'
 
+/** Corps d'erreur renvoyé par le backend (voir ApiError.java). */
+export interface ApiErrorBody {
+  message?: string
+  fieldErrors?: Record<string, string>
+}
+
 const baseURL = import.meta.env.VITE_API_URL || '/api'
 export const API_BASE_URL = baseURL
 
@@ -43,7 +49,7 @@ api.interceptors.request.use((config: InternalAxiosRequestConfig) => {
 
 api.interceptors.response.use(
   (response) => response,
-  (error: AxiosError<{ message?: string }>) => {
+  (error: AxiosError<ApiErrorBody>) => {
     const requestUrl = error.config?.url ?? ''
     const isLoginRequest = requestUrl.includes('/auth/login')
     const isImportRequest = requestUrl.includes('/emplois-du-temps/validate') || requestUrl.includes('/emplois-du-temps/confirm')
@@ -57,4 +63,25 @@ api.interceptors.response.use(
   },
 )
 
+/**
+ * Message à afficher à l'utilisateur. Évite « Request failed with status code 400 » :
+ * on affiche le message métier envoyé par le backend, ou un texte clair selon la situation.
+ */
+export function getApiErrorMessage(error: unknown, fallback = 'Une erreur est survenue. Réessayez.'): string {
+  if (axios.isAxiosError<ApiErrorBody>(error)) {
+    if (!error.response) return 'Le serveur est injoignable. Vérifiez votre connexion.'
+    const message = error.response.data?.message
+    if (message) return message
+    if (error.response.status === 403) return "Vous n'avez pas le droit d'effectuer cette action."
+    if (error.response.status >= 500) return 'Erreur du serveur. Réessayez plus tard.'
+  }
+  return fallback
+}
+
+/** Messages par champ de formulaire (clé = nom du champ envoyé au backend). */
+export function getApiFieldErrors(error: unknown): Record<string, string> {
+  return axios.isAxiosError<ApiErrorBody>(error) ? (error.response?.data?.fieldErrors ?? {}) : {}
+}
+
 export default api
+

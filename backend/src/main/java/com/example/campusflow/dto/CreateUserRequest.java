@@ -8,15 +8,17 @@ import jakarta.validation.constraints.Size;
 import java.util.List;
 
 /**
- * responsableClasse = true  -> responsable de classe (classeIds obligatoire)
+ * responsableClasse = true  -> responsable de classe (classeIds obligatoire, 2 responsables maximum par classe)
  * responsableClasse = false -> responsable de club   (clubNom obligatoire)
  */
 public record CreateUserRequest(
-    @NotBlank String nom,
-    @NotBlank String prenom,
-    @NotBlank @Email String email,
-    @NotBlank @Size(min = 8, max = 255) String password,
-    @NotNull Role role,
+    @NotBlank(message = "Le nom est obligatoire.") String nom,
+    @NotBlank(message = "Le prénom est obligatoire.") String prenom,
+    @NotBlank(message = "L'adresse e-mail est obligatoire.")
+    @Email(message = "L'adresse e-mail n'est pas valide (exemple : nom@campusflow.ma).") String email,
+    @NotBlank(message = "Le mot de passe est obligatoire.")
+    @Size(min = 8, max = 255, message = "Le mot de passe doit contenir au moins 8 caractères.") String password,
+    @NotNull(message = "Le rôle est obligatoire.") Role role,
     String matricule,
     String cne,
     Boolean responsableClasse,

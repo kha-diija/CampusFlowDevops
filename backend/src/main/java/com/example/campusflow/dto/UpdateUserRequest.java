@@ -5,9 +5,10 @@ import jakarta.validation.constraints.NotBlank;
 import java.util.List;
 
 public record UpdateUserRequest(
-    @NotBlank String nom,
-    @NotBlank String prenom,
-    @NotBlank @Email String email,
+    @NotBlank(message = "Le nom est obligatoire.") String nom,
+    @NotBlank(message = "Le prénom est obligatoire.") String prenom,
+    @NotBlank(message = "L'adresse e-mail est obligatoire.")
+    @Email(message = "L'adresse e-mail n'est pas valide (exemple : nom@campusflow.ma).") String email,
     Boolean actif,
     String matricule,
     String cne,

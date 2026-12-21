@@ -16,7 +16,7 @@ export function Header({ title }: { title: string }) {
     queryFn: () => notificationService.unreadCount(token as string),
     enabled: isAuthenticated && Boolean(token) && Boolean(user),
     // Le temps réel est assuré par le flux SSE ; simple filet de sécurité si le flux est coupé.
-    refetchInterval: 300_000,
+    refetchInterval: 60_000, // filet de sécurité si le flux temps réel est coupé
   })
 
   return (

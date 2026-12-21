@@ -13,10 +13,15 @@ import com.example.campusflow.entity.Etudiant;
 import com.example.campusflow.entity.Utilisateur;
 import com.example.campusflow.enums.Role;
 import com.example.campusflow.repository.ClasseRepository;
+import com.example.campusflow.exception.ChampInvalideException;
 import com.example.campusflow.repository.ClubAssociationRepository;
+import com.example.campusflow.repository.EnseignantRepository;
+import com.example.campusflow.repository.EtudiantRepository;
 import com.example.campusflow.repository.UtilisateurRepository;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
+import java.util.stream.Collectors;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.crypto.password.PasswordEncoder;
@@ -28,7 +33,12 @@ import org.springframework.web.server.ResponseStatusException;
 @RequiredArgsConstructor
 public class AdminUserService {
 
+    /** Règle métier : une classe ne peut pas avoir plus de 2 responsables actifs. */
+    static final int MAX_RESPONSABLES_PAR_CLASSE = 2;
+
     private final UtilisateurRepository utilisateurRepository;
+    private final EtudiantRepository etudiantRepository;
+    private final EnseignantRepository enseignantRepository;
     private final ClasseRepository classeRepository;
     private final ClubAssociationRepository clubRepository;
     private final PasswordEncoder passwordEncoder;
@@ -43,25 +53,21 @@ public class AdminUserService {
     public AdminUserResponse create(CreateUserRequest request) {
         String email = request.email().trim().toLowerCase();
         if (utilisateurRepository.existsByEmail(email)) {
-            throw new ResponseStatusException(HttpStatus.CONFLICT, "Cette adresse e-mail est déjà utilisée.");
+            throw new ChampInvalideException(HttpStatus.CONFLICT, "email", "Cette adresse e-mail est déjà utilisée.");
         }
 
         Utilisateur utilisateur = switch (request.role()) {
             case ADMIN -> new Administrateur();
             case PROF -> {
-                if (request.matricule() == null || request.matricule().isBlank()) {
-                    throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Le matricule est obligatoire pour un enseignant.");
-                }
+                String matricule = verifierMatricule(request.matricule(), null);
                 Enseignant enseignant = new Enseignant();
-                enseignant.setMatricule(request.matricule().trim());
+                enseignant.setMatricule(matricule);
                 yield enseignant;
             }
             case ETUDIANT -> {
-                if (request.cne() == null || request.cne().isBlank()) {
-                    throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Le CNE est obligatoire pour un étudiant.");
-                }
+                String cne = verifierCne(request.cne(), null);
                 Etudiant etudiant = new Etudiant();
-                etudiant.setCne(request.cne().trim());
+                etudiant.setCne(cne);
                 // true = responsable de classe, false = responsable de club
                 etudiant.setResponsableClasse(Boolean.TRUE.equals(request.responsableClasse()));
                 yield etudiant;
@@ -78,15 +84,16 @@ public class AdminUserService {
         ClubAssociation clubAAffecter = null;
         if (utilisateur instanceof Etudiant etudiant) {
             if (Boolean.TRUE.equals(etudiant.getResponsableClasse())) {
-                List<Classe> classes = chargerClasses(request.classeIds());
+                List<Classe> classes = chargerClasses(request.classeIds(), true);
                 if (classes.isEmpty()) {
-                    throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
+                    throw new ChampInvalideException(HttpStatus.BAD_REQUEST, "classeIds",
                         "Un responsable de classe doit être rattaché à au moins une classe.");
                 }
+                verifierQuotaResponsables(classes, null);
                 etudiant.setClasses(classes);
             } else {
                 clubAAffecter = resoudreClub(request.clubNom(), null);
-                etudiant.setClasses(chargerClasses(request.classeIds()));
+                etudiant.setClasses(chargerClasses(request.classeIds(), false));
             }
         }
         Utilisateur saved = utilisateurRepository.save(utilisateur);
@@ -107,7 +114,7 @@ public class AdminUserService {
 
         utilisateurRepository.findByEmail(email).ifPresent(existing -> {
             if (!existing.getId().equals(id)) {
-                throw new ResponseStatusException(HttpStatus.CONFLICT, "Cette adresse e-mail est déjà utilisée.");
+                throw new ChampInvalideException(HttpStatus.CONFLICT, "email", "Cette adresse e-mail est déjà utilisée.");
             }
         });
 
@@ -116,22 +123,25 @@ public class AdminUserService {
         utilisateur.setEmail(email);
 
         if (utilisateur instanceof Enseignant enseignant) {
-            enseignant.setMatricule(request.matricule());
+            enseignant.setMatricule(verifierMatricule(request.matricule(), enseignant.getId()));
         }
         if (utilisateur instanceof Etudiant etudiant) {
-            if (request.cne() == null || request.cne().isBlank()) {
-                throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Le CNE est obligatoire pour un étudiant.");
-            }
-            etudiant.setCne(request.cne().trim());
+            etudiant.setCne(verifierCne(request.cne(), etudiant.getId()));
             boolean responsableClasse = Boolean.TRUE.equals(request.responsableClasse());
             etudiant.setResponsableClasse(responsableClasse);
             if (request.classeIds() != null) {
-                etudiant.setClasses(chargerClasses(request.classeIds()));
+                etudiant.setClasses(chargerClasses(request.classeIds(), responsableClasse));
             }
             if (responsableClasse) {
                 if (etudiant.getClasses().isEmpty()) {
-                    throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
+                    throw new ChampInvalideException(HttpStatus.BAD_REQUEST, "classeIds",
                         "Un responsable de classe doit être rattaché à au moins une classe.");
+                }
+                boolean actifFinal = request.actif() != null
+                    ? request.actif() : Boolean.TRUE.equals(utilisateur.getActif());
+                if (actifFinal) {
+                    verifierQuotaResponsables(
+                        chargerClasses(idsDe(etudiant.getClasses()), true), etudiant.getId());
                 }
                 // Un responsable de classe ne préside plus de club.
                 for (ClubAssociation club : clubRepository.findByPresidentId(etudiant.getId())) {
@@ -150,7 +160,7 @@ public class AdminUserService {
                            && !nomDemande.equalsIgnoreCase(actuel.getNom())) {
                     clubRepository.findByNomIgnoreCase(nomDemande).ifPresent(autre -> {
                         if (!autre.getId().equals(actuel.getId())) {
-                            throw new ResponseStatusException(HttpStatus.CONFLICT,
+                            throw new ChampInvalideException(HttpStatus.CONFLICT, "clubNom",
                                 "Un club portant ce nom existe déjà.");
                         }
                     });
@@ -213,6 +223,11 @@ public class AdminUserService {
                     "Impossible de désactiver le dernier administrateur actif.");
             }
         }
+        boolean reactivation = actif && !Boolean.TRUE.equals(cible.getActif());
+        if (reactivation && cible instanceof Etudiant etudiant && Boolean.TRUE.equals(etudiant.getResponsableClasse())) {
+            // Réactiver un responsable ne doit pas faire dépasser 2 responsables actifs dans une de ses classes.
+            verifierQuotaResponsables(chargerClasses(idsDe(etudiant.getClasses()), true), etudiant.getId());
+        }
         cible.setActif(actif);
         return utilisateurRepository.save(cible);
     }
@@ -220,14 +235,14 @@ public class AdminUserService {
     /** Retourne le club à affecter : le crée s'il n'existe pas, refuse s'il a déjà un autre président. */
     private ClubAssociation resoudreClub(String clubNom, Long etudiantId) {
         if (clubNom == null || clubNom.isBlank()) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
-                "Un responsable de club doit être associé à un club (nom du club obligatoire).");
+            throw new ChampInvalideException(HttpStatus.BAD_REQUEST, "clubNom",
+                "Le nom du club est obligatoire pour un responsable de club.");
         }
         String nom = clubNom.trim();
         return clubRepository.findByNomIgnoreCase(nom)
             .map(club -> {
                 if (club.getPresident() != null && !club.getPresident().getId().equals(etudiantId)) {
-                    throw new ResponseStatusException(HttpStatus.CONFLICT,
+                    throw new ChampInvalideException(HttpStatus.CONFLICT, "clubNom",
                         "Ce club a déjà un responsable.");
                 }
                 return club;
@@ -261,16 +276,66 @@ public class AdminUserService {
             utilisateur.getRole(), utilisateur.getActif(), matricule, cne, responsable, classes, clubNom);
     }
 
-    private List<Classe> chargerClasses(List<Long> classeIds) {
+    /** Charge les classes ; avec {@code verrou}, elles sont verrouillées jusqu'à la fin de la transaction. */
+    private List<Classe> chargerClasses(List<Long> classeIds, boolean verrou) {
         if (classeIds == null || classeIds.isEmpty()) {
-            return List.of();
+            return new ArrayList<>();
         }
         List<Long> ids = classeIds.stream().filter(Objects::nonNull).distinct().toList();
-        List<Classe> classes = classeRepository.findAllById(ids);
+        List<Classe> classes = verrou ? classeRepository.findAllByIdInForUpdate(ids) : classeRepository.findAllById(ids);
         if (classes.size() != ids.size()) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Une classe sélectionnée est introuvable.");
+            throw new ChampInvalideException(HttpStatus.BAD_REQUEST, "classeIds", "Une classe sélectionnée est introuvable.");
         }
-        return classes;
+        return new ArrayList<>(classes);
+    }
+
+    private List<Long> idsDe(List<Classe> classes) {
+        return classes.stream().map(Classe::getId).toList();
+    }
+
+    /** Limite à {@value #MAX_RESPONSABLES_PAR_CLASSE} responsables actifs par classe. */
+    private void verifierQuotaResponsables(List<Classe> classes, Long etudiantId) {
+        Long exclu = etudiantId == null ? -1L : etudiantId;
+        for (Classe classe : classes) {
+            List<Etudiant> existants = etudiantRepository.findResponsablesActifsDeClasse(classe.getId(), exclu);
+            if (existants.size() >= MAX_RESPONSABLES_PAR_CLASSE) {
+                String noms = existants.stream()
+                    .map(e -> e.getPrenom() + " " + e.getNom())
+                    .collect(Collectors.joining(", "));
+                throw new ChampInvalideException(HttpStatus.CONFLICT, "classeIds",
+                    "La classe " + classe.getNom() + " a déjà " + MAX_RESPONSABLES_PAR_CLASSE
+                        + " responsables (" + noms + "). Retirez-en un avant d'en ajouter un autre.");
+            }
+        }
+    }
+
+    private String verifierMatricule(String matricule, Long enseignantId) {
+        if (matricule == null || matricule.isBlank()) {
+            throw new ChampInvalideException(HttpStatus.BAD_REQUEST, "matricule",
+                "Le matricule est obligatoire pour un enseignant.");
+        }
+        String valeur = matricule.trim();
+        enseignantRepository.findByMatriculeIgnoreCase(valeur).ifPresent(existant -> {
+            if (!existant.getId().equals(enseignantId)) {
+                throw new ChampInvalideException(HttpStatus.CONFLICT, "matricule",
+                    "Ce matricule est déjà attribué à un autre enseignant.");
+            }
+        });
+        return valeur;
+    }
+
+    private String verifierCne(String cne, Long etudiantId) {
+        if (cne == null || cne.isBlank()) {
+            throw new ChampInvalideException(HttpStatus.BAD_REQUEST, "cne", "Le CNE est obligatoire pour un étudiant.");
+        }
+        String valeur = cne.trim();
+        boolean pris = etudiantId == null
+            ? etudiantRepository.existsByCneIgnoreCase(valeur)
+            : etudiantRepository.existsByCneIgnoreCaseAndIdNot(valeur, etudiantId);
+        if (pris) {
+            throw new ChampInvalideException(HttpStatus.CONFLICT, "cne", "Ce CNE est déjà attribué à un autre étudiant.");
+        }
+        return valeur;
     }
 
     private String resume(Utilisateur utilisateur) {

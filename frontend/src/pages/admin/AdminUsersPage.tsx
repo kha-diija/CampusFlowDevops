@@ -11,6 +11,7 @@ import { Modal } from '@/components/ui/modal'
 import { Select } from '@/components/ui/select'
 import { Skeleton } from '@/components/ui/skeleton'
 import { Table } from '@/components/ui/table'
+import { getApiErrorMessage, getApiFieldErrors } from '@/services/api'
 import { adminUserService, type AdminUser } from '@/services/adminUserService'
 import { reservationService } from '@/services/reservationService'
 import { useAuth } from '@/hooks/useAuth'
@@ -49,6 +50,11 @@ export function AdminUsersPage() {
   const [statusSaving, setStatusSaving] = useState(false)
   const [resetTarget, setResetTarget] = useState<AdminUser | null>(null)
   const [newPassword, setNewPassword] = useState('')
+  // Erreurs affichées DANS les fenêtres (sinon elles restent cachées derrière la fenêtre ouverte)
+  const [formError, setFormError] = useState<string | null>(null)
+  const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({})
+  const [statusError, setStatusError] = useState<string | null>(null)
+  const [resetError, setResetError] = useState<string | null>(null)
   const classes = useQuery({ queryKey: ['classes', 'admin-users'], queryFn: reservationService.classes })
 
   const loadUsers = async () => {
@@ -77,10 +83,36 @@ export function AdminUsersPage() {
     return matchesSearch && matchesRole && matchesStatus
   }), [users, search, roleFilter, statusFilter])
 
+  const clearFormErrors = () => {
+    setFormError(null)
+    setFieldErrors({})
+  }
+
   const openCreate = () => {
     setEditing(null)
     setForm(EMPTY_FORM)
+    clearFormErrors()
     setFormOpen(true)
+  }
+
+  /** Contrôles côté client, avec un message clair sous chaque champ avant même d'appeler le serveur. */
+  const validateForm = (): Record<string, string> => {
+    const errors: Record<string, string> = {}
+    if (!form.prenom.trim()) errors.prenom = 'Le prénom est obligatoire.'
+    if (!form.nom.trim()) errors.nom = 'Le nom est obligatoire.'
+    if (!form.email.trim()) errors.email = "L'adresse e-mail est obligatoire."
+    else if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(form.email.trim())) errors.email = "L'adresse e-mail n'est pas valide (exemple : nom@campusflow.ma)."
+    if (!editing) {
+      if (!form.password) errors.password = 'Le mot de passe est obligatoire.'
+      else if (form.password.length < 8) errors.password = 'Le mot de passe doit contenir au moins 8 caractères.'
+    }
+    if (form.role === 'PROF' && !form.matricule.trim()) errors.matricule = 'Le matricule est obligatoire pour un enseignant.'
+    if (form.role === 'ETUDIANT') {
+      if (!form.cne.trim()) errors.cne = 'Le CNE est obligatoire pour un étudiant.'
+      if (form.responsableClasse && form.classeIds.length === 0) errors.classeIds = 'Choisissez au moins une classe.'
+      if (!form.responsableClasse && !form.clubNom.trim()) errors.clubNom = 'Le nom du club est obligatoire pour un responsable de club.'
+    }
+    return errors
   }
 
   const openEdit = (user: AdminUser) => {
@@ -97,13 +129,20 @@ export function AdminUsersPage() {
       classeIds: (user.classes ?? []).map((classe) => classe.id),
       clubNom: user.clubNom ?? '',
     })
+    clearFormErrors()
     setFormOpen(true)
   }
 
   const submitForm = async (event: FormEvent) => {
     event.preventDefault()
+    clearFormErrors()
+    const clientErrors = validateForm()
+    if (Object.keys(clientErrors).length > 0) {
+      setFieldErrors(clientErrors)
+      setFormError('Certains champs sont incorrects. Corrigez-les puis réessayez.')
+      return
+    }
     setSaving(true)
-    setError(null)
     try {
       if (editing) {
         await adminUserService.update(editing.id, {
@@ -134,7 +173,8 @@ export function AdminUsersPage() {
       setFormOpen(false)
       await loadUsers()
     } catch (reason) {
-      setError(reason instanceof Error ? reason.message : 'Impossible d’enregistrer l’utilisateur.')
+      setFieldErrors(getApiFieldErrors(reason))
+      setFormError(getApiErrorMessage(reason, 'Impossible d’enregistrer l’utilisateur.'))
     } finally {
       setSaving(false)
     }
@@ -143,13 +183,13 @@ export function AdminUsersPage() {
   const changeStatus = async () => {
     if (!statusTarget) return
     setStatusSaving(true)
-    setError(null)
+    setStatusError(null)
     try {
       await adminUserService.setStatus(statusTarget.id, !statusTarget.actif)
       setStatusTarget(null)
       await loadUsers()
     } catch (reason) {
-      setError(reason instanceof Error ? reason.message : 'Impossible de modifier le statut.')
+      setStatusError(getApiErrorMessage(reason, 'Impossible de modifier le statut.'))
     } finally {
       setStatusSaving(false)
     }
@@ -157,14 +197,18 @@ export function AdminUsersPage() {
 
   const resetPassword = async () => {
     if (!resetTarget) return
+    if (newPassword.length < 8) {
+      setResetError('Le mot de passe doit contenir au moins 8 caractères.')
+      return
+    }
     setSaving(true)
-    setError(null)
+    setResetError(null)
     try {
       await adminUserService.resetPassword(resetTarget.id, newPassword)
       setResetTarget(null)
       setNewPassword('')
     } catch (reason) {
-      setError(reason instanceof Error ? reason.message : 'Impossible de réinitialiser le mot de passe.')
+      setResetError(getApiErrorMessage(reason, 'Impossible de réinitialiser le mot de passe.'))
     } finally {
       setSaving(false)
     }
@@ -175,6 +219,13 @@ export function AdminUsersPage() {
     admin: users.filter((user) => user.role === 'ADMIN').length,
     prof: users.filter((user) => user.role === 'PROF').length,
     etudiant: users.filter((user) => user.role === 'ETUDIANT').length,
+  }
+
+  const activeAdmins = users.filter((user) => user.role === 'ADMIN' && user.actif).length
+  const canChangeStatus = (user: AdminUser) => {
+    if (user.role !== 'ADMIN') return true
+    if (user.id !== currentUser?.id) return false // jamais sur un autre administrateur
+    return !(user.actif && activeAdmins <= 1) // ni sur le dernier administrateur actif
   }
 
   const rows = filteredUsers.map((user) => [
@@ -193,14 +244,15 @@ export function AdminUsersPage() {
     <Badge key="status" variant={user.actif ? 'success' : 'danger'}>{user.actif ? 'Actif' : 'Inactif'}</Badge>,
     <div key="actions" className="flex items-center gap-1">
       <Button size="sm" variant="ghost" onClick={() => openEdit(user)} aria-label="Modifier"><Pencil className="h-4 w-4" /></Button>
-      <Button size="sm" variant="ghost" disabled={user.role === 'ADMIN' && user.id !== currentUser?.id}
-        title={user.role === 'ADMIN' && user.id !== currentUser?.id ? 'Un administrateur ne peut pas modifier le mot de passe d’un autre administrateur' : undefined}
-        onClick={() => setResetTarget(user)} aria-label="Réinitialiser"><KeyRound className="h-4 w-4" /></Button>
-      <Button size="sm" variant="ghost" disabled={user.role === 'ADMIN' && user.actif && user.id !== currentUser?.id}
-        title={user.role === 'ADMIN' && user.actif && user.id !== currentUser?.id ? 'Un administrateur ne peut pas désactiver un autre administrateur' : undefined}
-        onClick={() => setStatusTarget(user)} aria-label={user.actif ? 'Désactiver' : 'Activer'}>
-        {user.actif ? <UserX className="h-4 w-4" /> : <UserCheck className="h-4 w-4" />}
-      </Button>
+      {/* Un administrateur n'a aucune action sur le mot de passe ni sur l'activation d'un AUTRE administrateur : boutons non affichés. */}
+      {(user.role !== 'ADMIN' || user.id === currentUser?.id) && (
+        <Button size="sm" variant="ghost" onClick={() => { setResetError(null); setNewPassword(''); setResetTarget(user) }} aria-label="Réinitialiser le mot de passe"><KeyRound className="h-4 w-4" /></Button>
+      )}
+      {canChangeStatus(user) && (
+        <Button size="sm" variant="ghost" onClick={() => { setStatusError(null); setStatusTarget(user) }} aria-label={user.actif ? 'Désactiver' : 'Activer'}>
+          {user.actif ? <UserX className="h-4 w-4" /> : <UserCheck className="h-4 w-4" />}
+        </Button>
+      )}
     </div>,
   ])
 
@@ -239,25 +291,26 @@ export function AdminUsersPage() {
       </Card>
 
       <Modal isOpen={formOpen} onClose={() => setFormOpen(false)} title={editing ? 'Modifier l’utilisateur' : 'Ajouter un utilisateur'} className="max-w-xl">
-        <form onSubmit={submitForm} className="space-y-4">
+        <form onSubmit={submitForm} noValidate className="space-y-4">
+          {formError && <Alert variant="error">{formError}</Alert>}
           <div className="grid gap-4 sm:grid-cols-2">
-            <Input label="Prénom" value={form.prenom} onChange={(event) => setForm({ ...form, prenom: event.target.value })} required />
-            <Input label="Nom" value={form.nom} onChange={(event) => setForm({ ...form, nom: event.target.value })} required />
+            <Input label="Prénom" value={form.prenom} error={fieldErrors.prenom} onChange={(event) => setForm({ ...form, prenom: event.target.value })} required />
+            <Input label="Nom" value={form.nom} error={fieldErrors.nom} onChange={(event) => setForm({ ...form, nom: event.target.value })} required />
           </div>
-          <Input label="E-mail" type="email" value={form.email} onChange={(event) => setForm({ ...form, email: event.target.value })} required />
+          <Input label="E-mail" type="email" value={form.email} error={fieldErrors.email} onChange={(event) => setForm({ ...form, email: event.target.value })} required />
           {!editing && <>
             <Select label="Rôle" value={form.role} onChange={(event) => setForm({ ...form, role: event.target.value as Role })}><option value="ADMIN">Administrateur</option><option value="PROF">Enseignant</option><option value="ETUDIANT">Étudiant</option></Select>
-            <Input label="Mot de passe initial" type="password" value={form.password} onChange={(event) => setForm({ ...form, password: event.target.value })} required minLength={8} />
+            <Input label="Mot de passe initial" type="password" value={form.password} error={fieldErrors.password} onChange={(event) => setForm({ ...form, password: event.target.value })} required />
           </>}
-          {form.role === 'PROF' && <Input label="Matricule" value={form.matricule} onChange={(event) => setForm({ ...form, matricule: event.target.value })} required />}
+          {form.role === 'PROF' && <Input label="Matricule" value={form.matricule} error={fieldErrors.matricule} onChange={(event) => setForm({ ...form, matricule: event.target.value })} required />}
           {form.role === 'ETUDIANT' && <>
-            <Input label="CNE" value={form.cne} onChange={(event) => setForm({ ...form, cne: event.target.value })} required />
+            <Input label="CNE" value={form.cne} error={fieldErrors.cne} onChange={(event) => setForm({ ...form, cne: event.target.value })} required />
             <Select label="Type de responsable" value={form.responsableClasse ? 'CLASSE' : 'CLUB'} onChange={(event) => setForm({ ...form, responsableClasse: event.target.value === 'CLASSE' })}>
               <option value="CLASSE">Responsable de classe</option>
               <option value="CLUB">Responsable de club</option>
             </Select>
             {!form.responsableClasse && (
-              <Input label="Nom du club / association" value={form.clubNom} onChange={(event) => setForm({ ...form, clubNom: event.target.value })} required />
+              <Input label="Nom du club / association" value={form.clubNom} error={fieldErrors.clubNom} onChange={(event) => setForm({ ...form, clubNom: event.target.value })} required />
             )}
             <div className="space-y-2">
               <p className="text-[10px] font-medium uppercase tracking-[0.18em] text-text-secondary">{form.responsableClasse ? 'Classes dont il est responsable' : 'Classes de l’étudiant (facultatif)'}</p>
@@ -278,6 +331,8 @@ export function AdminUsersPage() {
                   </label>
                 ))}
               </div>
+              {form.responsableClasse && <p className="text-xs text-text-secondary">Une classe ne peut avoir que 2 responsables au maximum.</p>}
+              {fieldErrors.classeIds && <p className="text-xs text-error" role="alert">{fieldErrors.classeIds}</p>}
               {classes.isError && <p className="text-xs text-error">Impossible de charger les classes.</p>}
             </div>
           </>}
@@ -285,11 +340,12 @@ export function AdminUsersPage() {
         </form>
       </Modal>
 
-      <ConfirmDialog open={Boolean(statusTarget)} title={statusTarget?.actif ? 'Désactiver ce compte ?' : 'Activer ce compte ?'} description="Cette modification sera appliquée immédiatement." confirmLabel={statusTarget?.actif ? 'Désactiver' : 'Activer'} loading={statusSaving} onCancel={() => setStatusTarget(null)} onConfirm={changeStatus} />
+      <ConfirmDialog open={Boolean(statusTarget)} title={statusTarget?.actif ? 'Désactiver ce compte ?' : 'Activer ce compte ?'} description={statusError ? <span className="text-error">{statusError}</span> : 'Cette modification sera appliquée immédiatement.'} confirmLabel={statusTarget?.actif ? 'Désactiver' : 'Activer'} loading={statusSaving} onCancel={() => setStatusTarget(null)} onConfirm={changeStatus} />
 
       <Modal isOpen={Boolean(resetTarget)} onClose={() => setResetTarget(null)} title="Réinitialiser le mot de passe">
-        <form onSubmit={(event) => { event.preventDefault(); void resetPassword() }} className="space-y-4">
-          <Input label="Nouveau mot de passe" type="password" value={newPassword} onChange={(event) => setNewPassword(event.target.value)} required minLength={8} />
+        <form onSubmit={(event) => { event.preventDefault(); void resetPassword() }} noValidate className="space-y-4">
+          {resetError && <Alert variant="error">{resetError}</Alert>}
+          <Input label="Nouveau mot de passe" type="password" value={newPassword} onChange={(event) => setNewPassword(event.target.value)} required />
           <div className="flex justify-end gap-3"><Button type="button" variant="secondary" onClick={() => setResetTarget(null)}>Annuler</Button><Button type="submit" loading={saving}>Réinitialiser</Button></div>
         </form>
       </Modal>
