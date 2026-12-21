@@ -1,8 +1,6 @@
 import type { ReactNode } from 'react'
 import { Navigate, Route, Routes } from 'react-router-dom'
 import { LoginPage } from '@/pages/auth/LoginPage'
-import { ForgotPasswordPage } from '@/pages/auth/ForgotPasswordPage'
-import { ResetPasswordPage } from '@/pages/auth/ResetPasswordPage'
 import { NotFoundPage } from '@/pages/NotFoundPage'
 import { AuthLayout } from '@/components/layout/AuthLayout'
 import { MainLayout } from '@/components/layout/MainLayout'
@@ -69,8 +67,6 @@ export function AppRoutes() {
   return (
     <Routes>
       <Route path="/login" element={<Auth><LoginPage /></Auth>} />
-      <Route path="/forgot-password" element={<Auth><ForgotPasswordPage /></Auth>} />
-      <Route path="/reset-password" element={<Auth><ResetPasswordPage /></Auth>} />
       <Route path="/dashboard" element={<Shell><RoleDashboard /></Shell>} />
 
       <Route path="/admin/users" element={<Shell admin><AdminUsersPage /></Shell>} />

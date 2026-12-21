@@ -2,7 +2,7 @@ import { z } from 'zod'
 import { useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { ArrowRight, LockKeyhole, Mail } from 'lucide-react'
-import { Link, useNavigate, useSearchParams } from 'react-router-dom'
+import { useNavigate, useSearchParams } from 'react-router-dom'
 import type { AxiosError } from 'axios'
 import { Alert } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
@@ -96,9 +96,7 @@ export function LoginPage() {
             <input type="checkbox" {...register('rememberMe')} className="h-4 w-4 rounded border-border bg-bg-surface text-brand-orange focus:ring-brand-orange" />
             <span>Se souvenir de moi</span>
           </label>
-          <Link to="/forgot-password" className="font-medium text-brand-orange hover:text-[#ff8b4d]">
-            Mot de passe oublié ?
-          </Link>
+          <span className="text-xs text-text-muted">Mot de passe oublié ? Contactez un administrateur.</span>
         </div>
 
         <Button type="submit" className="w-full" size="lg" loading={isSubmitting} rightIcon={<ArrowRight className="h-4 w-4" />}>

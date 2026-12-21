@@ -58,7 +58,7 @@ class ReservationConcurrenceTest {
         for (int i = 0; i < 2; i++) {
             Etudiant student = new Etudiant(); student.setNom("Test"); student.setPrenom("Etudiant" + i);
             student.setEmail("concurrence" + i + "@test.ma"); student.setMotDePasse("hash");
-            student.setCne("CNE-CONC-" + i); student.setRole(Role.ETUDIANT);
+            student.setCne("CNE-CONC-" + i); student.setRole(Role.ETUDIANT); student.setResponsableClasse(true);
             etudiants.add(utilisateurRepository.save(student));
         }
         admin = new Administrateur(); admin.setNom("Admin"); admin.setPrenom("Test");

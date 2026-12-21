@@ -12,10 +12,16 @@ public record UpdateUserRequest(
     String matricule,
     String cne,
     Boolean responsableClasse,
-    List<Long> classeIds
+    List<Long> classeIds,
+    String clubNom
 ) {
     public UpdateUserRequest(String nom, String prenom, String email, Boolean actif,
                              String matricule, String cne, Boolean responsableClasse) {
-        this(nom, prenom, email, actif, matricule, cne, responsableClasse, null);
+        this(nom, prenom, email, actif, matricule, cne, responsableClasse, null, null);
+    }
+
+    public UpdateUserRequest(String nom, String prenom, String email, Boolean actif,
+                             String matricule, String cne, Boolean responsableClasse, List<Long> classeIds) {
+        this(nom, prenom, email, actif, matricule, cne, responsableClasse, classeIds, null);
     }
 }

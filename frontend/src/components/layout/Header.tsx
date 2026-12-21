@@ -15,7 +15,8 @@ export function Header({ title }: { title: string }) {
     queryKey: ['notifications', 'non-lues', user?.id],
     queryFn: () => notificationService.unreadCount(token as string),
     enabled: isAuthenticated && Boolean(token) && Boolean(user),
-    refetchInterval: 60_000,
+    // Le temps réel est assuré par le flux SSE ; simple filet de sécurité si le flux est coupé.
+    refetchInterval: 300_000,
   })
 
   return (

@@ -19,6 +19,7 @@ export interface AdminUser {
   cne: string | null
   responsableClasse: boolean | null
   classes: AdminUserClasse[]
+  clubNom: string | null
 }
 
 export interface CreateUserPayload {
@@ -31,6 +32,7 @@ export interface CreateUserPayload {
   cne?: string
   responsableClasse?: boolean
   classeIds?: number[]
+  clubNom?: string
 }
 
 export interface UpdateUserPayload {
@@ -42,6 +44,7 @@ export interface UpdateUserPayload {
   cne?: string
   responsableClasse?: boolean
   classeIds?: number[]
+  clubNom?: string
 }
 
 export const adminUserService = {

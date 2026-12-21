@@ -144,7 +144,7 @@ export function ProfilPage() {
                 ...(profile.data.matricule ? [['Matricule', profile.data.matricule]] : []),
                 ...(profile.data.cne ? [['CNE', profile.data.cne]] : []),
                 ...(profile.data.role === 'ETUDIANT'
-                  ? [['Responsable de classe', profile.data.responsableClasse ? 'Oui' : 'Non']]
+                  ? [['Type de responsable', profile.data.responsableClasse ? 'Responsable de classe' : 'Responsable de club']]
                   : []),
               ].map(([label, value]) => (
                 <div key={label} className="flex justify-between gap-4 border-t border-border py-3 text-sm first:border-t-0">

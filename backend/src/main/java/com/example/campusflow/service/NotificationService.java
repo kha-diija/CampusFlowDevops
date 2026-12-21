@@ -11,7 +11,6 @@ import java.util.List;
 import lombok.RequiredArgsConstructor;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
-import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
 @Service
@@ -21,7 +20,6 @@ public class NotificationService {
     private final NotificationRepository notificationRepository;
     private final UtilisateurRepository utilisateurRepository;
     private final ApplicationEventPublisher eventPublisher;
-    private final EmailService emailService;
 
     @Transactional
     public void notifier(Utilisateur destinataire, String titre, String contenu, String type,
@@ -40,10 +38,9 @@ public class NotificationService {
         notification.setCodeEvenement(codeEvenement);
         notification.setDateEnvoi(LocalDateTime.now());
         notification.setLu(false);
-        notification.setEmailEnvoye(false);
         notification.setUtilisateur(destinataire);
         Notification saved = notificationRepository.save(notification);
-        eventPublisher.publishEvent(new NotificationCreatedEvent(saved.getId()));
+        eventPublisher.publishEvent(new NotificationCreatedEvent(destinataire.getId(), toDto(saved)));
     }
 
     @Transactional
@@ -82,24 +79,6 @@ public class NotificationService {
         List<Notification> notifications = notificationRepository.findByUtilisateurIdOrderByDateEnvoiDesc(utilisateur.getId());
         notifications.forEach(notification -> notification.setLu(true));
         notificationRepository.saveAll(notifications);
-    }
-
-    @Transactional(propagation = Propagation.REQUIRES_NEW)
-    public void envoyerEmailNotification(Long notificationId) {
-        Notification notification = notificationRepository.findByIdWithUtilisateur(notificationId)
-            .orElse(null);
-        if (notification == null || Boolean.TRUE.equals(notification.getEmailEnvoye())) {
-            return;
-        }
-        boolean sent = emailService.envoyer(
-            notification.getUtilisateur().getEmail(),
-            notification.getTitre() == null || notification.getTitre().isBlank()
-                ? "CampusFlow" : notification.getTitre(),
-            notification.getContenu());
-        if (sent) {
-            notification.setEmailEnvoye(true);
-            notificationRepository.save(notification);
-        }
     }
 
     private NotificationDto toDto(Notification notification) {

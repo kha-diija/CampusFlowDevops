@@ -12,16 +12,13 @@ import com.example.campusflow.entity.CoursProgramme;
 import com.example.campusflow.entity.EmploiDuTemps;
 import com.example.campusflow.entity.Enseignant;
 import com.example.campusflow.entity.Etudiant;
-import com.example.campusflow.entity.Reservation;
 import com.example.campusflow.entity.Salle;
 import com.example.campusflow.entity.Utilisateur;
-import com.example.campusflow.enums.StatutReservation;
 import com.example.campusflow.repository.AnneeUniversitaireRepository;
 import com.example.campusflow.repository.ClasseRepository;
 import com.example.campusflow.repository.CoursProgrammeRepository;
 import com.example.campusflow.repository.EmploiDuTempsRepository;
 import com.example.campusflow.repository.EnseignantRepository;
-import com.example.campusflow.repository.ReservationRepository;
 import com.example.campusflow.repository.SalleRepository;
 import jakarta.servlet.http.HttpServletRequest;
 import java.io.BufferedReader;
@@ -55,7 +52,7 @@ public class EmploiDuTempsService {
     private final ClasseRepository classeRepository;
     private final EnseignantRepository enseignantRepository;
     private final SalleRepository salleRepository;
-    private final ReservationRepository reservationRepository;
+    private final DisponibiliteService disponibiliteService;
     private final AuditService auditService;
 
     @Transactional(readOnly = true)
@@ -216,7 +213,7 @@ public class EmploiDuTempsService {
                 LocalTime debut;
                 LocalTime fin;
                 try {
-                    debut = LocalTime.parse(debutText);
+                    debut = parseHeure(debutText);
                 } catch (DateTimeParseException exception) {
                     debut = null;
                     errors.add(new CsvValidationError(line, "heureDebut", debutText, "Heure invalide (format attendu HH:mm)."));
@@ -224,7 +221,7 @@ public class EmploiDuTempsService {
                 }
 
                 try {
-                    fin = LocalTime.parse(finText);
+                    fin = parseHeure(finText);
                 } catch (DateTimeParseException exception) {
                     fin = null;
                     errors.add(new CsvValidationError(line, "heureFin", finText, "Heure invalide (format attendu HH:mm)."));
@@ -247,6 +244,7 @@ public class EmploiDuTempsService {
             }
 
             detectConflicts(rows, errors);
+            detectConflictsAvecReservations(rows, annee, errors);
             int validLines = rows.size();
             return reportWithConflicts(line - 1, validLines, validLines, errors, preview);
         } catch (Exception exception) {
@@ -257,10 +255,14 @@ public class EmploiDuTempsService {
 
     @Transactional
     public EmploiDuTempsResponse confirm(ImportEmploiDuTempsRequest request) {
+        // Verrouille les salles concernées : aucune réservation ne peut être acceptée/créée sur
+        // ces salles entre la dernière vérification et l'enregistrement de la nouvelle version.
+        verrouillerSallesDuCsv(request.csvContent());
         CsvValidationReport report = validateCsv(request);
         if (!report.errors().isEmpty()) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
-                "Importation refusée : le rapport contient des erreurs bloquantes.");
+            throw new ResponseStatusException(HttpStatus.CONFLICT,
+                "Importation refusée : le rapport contient des erreurs bloquantes ("
+                    + report.errors().size() + "). Aucune donnée n'a été modifiée.");
         }
 
         AnneeUniversitaire annee = getAnnee(request.anneeUniversitaireId());
@@ -311,14 +313,58 @@ public class EmploiDuTempsService {
                 Salle salle = salleRepository.findByNomIgnoreCase(salleNom).orElseThrow();
                 courses.add(new CoursData(
                     value(values, headers, "jour").trim().toUpperCase(Locale.ROOT),
-                    LocalTime.parse(value(values, headers, "heureDebut").trim()),
-                    LocalTime.parse(value(values, headers, "heureFin").trim()),
+                    parseHeure(value(values, headers, "heureDebut")),
+                    parseHeure(value(values, headers, "heureFin")),
                     value(values, headers, "matiere").trim(), salle, enseignant, classe));
             }
         } catch (Exception exception) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Impossible de confirmer le fichier CSV.");
         }
         return new ParsedCsv(courses);
+    }
+
+    /**
+     * Pour chaque cours valide du CSV, vérifie que le créneau hebdomadaire ne chevauche aucune
+     * réservation (en attente ou acceptée) ni affectation annuelle de club à partir d'aujourd'hui
+     * jusqu'à la fin de l'année universitaire. Un seul conflit rend l'import impossible.
+     */
+    private void detectConflictsAvecReservations(List<ValidatedRow> rows, AnneeUniversitaire annee,
+                                                  List<CsvValidationError> errors) {
+        LocalDate aujourdHui = LocalDate.now();
+        LocalDate depuis = annee.getDateDebut() != null && annee.getDateDebut().isAfter(aujourdHui)
+            ? annee.getDateDebut() : aujourdHui;
+        LocalDate jusqua = annee.getDateFin() != null ? annee.getDateFin() : depuis.plusYears(1);
+        if (jusqua.isBefore(depuis)) {
+            return; // année terminée : aucune réservation future possible
+        }
+        for (ValidatedRow row : rows) {
+            List<String> conflits = disponibiliteService.conflitsCreneauHebdomadaire(
+                row.salle().getId(), row.jour(), row.debut(), row.fin(), depuis, jusqua);
+            if (!conflits.isEmpty()) {
+                String detail = String.join(" ; ", conflits.stream().limit(3).toList())
+                    + (conflits.size() > 3 ? " (+" + (conflits.size() - 3) + " autre(s))" : "");
+                errors.add(new CsvValidationError(row.line(), "salle", row.salle().getNom(),
+                    "Conflit avec une réservation existante : " + detail + "."));
+            }
+        }
+    }
+
+    private void verrouillerSallesDuCsv(String csvContent) {
+        List<Long> ids = new ArrayList<>();
+        try (BufferedReader reader = new BufferedReader(new StringReader(csvContent))) {
+            Map<String, Integer> headers = parseHeaders(reader.readLine());
+            String ligne;
+            while ((ligne = reader.readLine()) != null) {
+                if (ligne.isBlank()) continue;
+                String nom = value(splitCsv(ligne), headers, "salle").trim();
+                salleRepository.findByNomIgnoreCase(nom).ifPresent(salle -> {
+                    if (!ids.contains(salle.getId())) ids.add(salle.getId());
+                });
+            }
+        } catch (Exception exception) {
+            return; // le rapport de validation expliquera le problème de lecture
+        }
+        ids.stream().sorted().forEach(salleRepository::findByIdForUpdate); // ordre fixe : pas de deadlock
     }
 
     private void detectConflicts(List<ValidatedRow> rows, List<CsvValidationError> errors) {
@@ -359,20 +405,43 @@ public class EmploiDuTempsService {
         return index == null || index >= values.length ? "" : values[index];
     }
 
+    /** Accepte la virgule ET le point-virgule (Excel en français enregistre les CSV avec « ; »). */
     private String[] splitCsv(String line) {
+        char separateur = detecterSeparateur(line);
         List<String> values = new ArrayList<>();
         StringBuilder current = new StringBuilder();
         boolean quotes = false;
         for (int i = 0; i < line.length(); i++) {
             char c = line.charAt(i);
             if (c == '"') quotes = !quotes;
-            else if (c == ',' && !quotes) {
+            else if (c == separateur && !quotes) {
                 values.add(current.toString());
                 current.setLength(0);
             } else current.append(c);
         }
         values.add(current.toString());
         return values.toArray(String[]::new);
+    }
+
+    private char detecterSeparateur(String line) {
+        int virgules = 0;
+        int pointsVirgules = 0;
+        boolean quotes = false;
+        for (int i = 0; i < line.length(); i++) {
+            char c = line.charAt(i);
+            if (c == '"') quotes = !quotes;
+            else if (!quotes && c == ',') virgules++;
+            else if (!quotes && c == ';') pointsVirgules++;
+        }
+        return pointsVirgules > virgules ? ';' : ',';
+    }
+
+    /** « 8:00 » devient « 08:00 » ; « 08:00:00 » reste valide. */
+    private LocalTime parseHeure(String texte) {
+        String t = texte == null ? "" : texte.trim().replace('h', ':').replace('H', ':');
+        if (t.matches("\\d:\\d{2}(:\\d{2})?")) t = "0" + t;
+        if (t.matches("\\d{2}:")) t = t + "00";
+        return LocalTime.parse(t);
     }
 
     private CsvValidationReport report(int totalLines, List<CsvValidationError> errors, List<CoursCsvPreview> preview) {

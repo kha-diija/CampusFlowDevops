@@ -97,7 +97,7 @@ pipeline {
         }
 
         stage('Deploy') {
-            // Optionnel : relance toute l'application avec Docker Compose
+            //  relance toute l'application avec Docker Compose
             steps {
                 sh 'docker compose up -d --build'
                 sh 'docker compose ps' // gere les services et les conteneurs geres par ce compose

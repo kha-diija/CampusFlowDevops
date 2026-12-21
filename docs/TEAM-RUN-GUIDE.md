@@ -471,24 +471,13 @@ kubectl delete namespace campusflow
 
 Ne pas utiliser cette étape pendant les tests si les données doivent être conservées.
 
-# Notifications e-mail
+# Notifications
 
-Les notifications sont toujours enregistrées dans l'application (cloche et page « Notifications »).
-L'envoi SMTP est désactivé par défaut. Pour l'activer dans l'environnement d'exécution, définir :
-
-```text
-MAIL_ENABLED=true
-MAIL_HOST=smtp.example.org
-MAIL_PORT=587
-MAIL_USERNAME=...
-MAIL_PASSWORD=...
-MAIL_FROM=no-reply@campusflow.ma
-MAIL_SMTP_AUTH=true
-MAIL_SMTP_STARTTLS=true
-```
-
-Ne jamais enregistrer ces valeurs réelles dans Git. Sans configuration SMTP, ou en cas d'échec
-temporaire du serveur de messagerie, les notifications restent consultables dans l'application.
+Les notifications sont uniquement **dans l'application** et en **temps réel** : aucun e-mail n'est envoyé.
+Le navigateur ouvre un flux SSE (`GET /api/notifications/stream`, avec le jeton JWT) ; chaque nouvelle
+notification apparaît instantanément dans la cloche et la page « Notifications ». Si le flux est coupé,
+le navigateur se reconnecte automatiquement. Derrière nginx, le buffering doit être désactivé pour
+`/api/notifications/stream` (déjà fait dans `frontend/nginx.conf`).
 
 # Règles Git
 

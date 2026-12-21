@@ -5,14 +5,15 @@ import org.springframework.stereotype.Component;
 import org.springframework.transaction.event.TransactionPhase;
 import org.springframework.transaction.event.TransactionalEventListener;
 
+/** Pousse la notification vers le navigateur uniquement une fois la transaction validée. */
 @Component
 @RequiredArgsConstructor
-public class NotificationEmailListener {
+public class NotificationPushListener {
 
-    private final NotificationService notificationService;
+    private final NotificationStreamService streamService;
 
     @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT, fallbackExecution = true)
     public void onNotificationCreated(NotificationCreatedEvent event) {
-        notificationService.envoyerEmailNotification(event.notificationId());
+        streamService.push(event.utilisateurId(), event.notification());
     }
 }

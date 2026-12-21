@@ -1,5 +1,5 @@
 import api from '@/services/api'
-import type { ForgotPasswordRequest, LoginRequest, LoginResponse, RegisterRequest, ResetPasswordRequest, User } from '@/types'
+import type { LoginRequest, LoginResponse, RegisterRequest, User } from '@/types'
 
 export const authService = {
   async register(payload: RegisterRequest): Promise<User> {
@@ -14,15 +14,6 @@ export const authService = {
     })
 
     return response.data
-  },
-
-  async forgotPassword(payload: ForgotPasswordRequest): Promise<{ message: string }> {
-    const response = await api.post<{ message: string }>('/auth/forgot-password', payload)
-    return response.data
-  },
-
-  async resetPassword(payload: ResetPasswordRequest): Promise<void> {
-    await api.post('/auth/reset-password', payload)
   },
 
   async getCurrentUser(): Promise<User> {

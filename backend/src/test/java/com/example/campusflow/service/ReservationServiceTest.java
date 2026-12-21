@@ -70,6 +70,7 @@ class ReservationServiceTest {
         etudiant = new Etudiant();
         etudiant.setId(42L);
         etudiant.setRole(Role.ETUDIANT);
+        etudiant.setResponsableClasse(true); // responsable de classe : pas d'obligation de club
         salle = new Salle();
         salle.setId(7L);
         salle.setNom("Salle A");

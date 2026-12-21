@@ -24,7 +24,6 @@ class NotificationServiceTest {
     @Mock NotificationRepository notificationRepository;
     @Mock UtilisateurRepository utilisateurRepository;
     @Mock ApplicationEventPublisher eventPublisher;
-    @Mock EmailService emailService;
     @InjectMocks NotificationService service;
 
     @Test
@@ -58,6 +57,7 @@ class NotificationServiceTest {
 
         ArgumentCaptor<NotificationCreatedEvent> event = ArgumentCaptor.forClass(NotificationCreatedEvent.class);
         verify(eventPublisher).publishEvent(event.capture());
-        assertEquals(9L, event.getValue().notificationId());
+        assertEquals(9L, event.getValue().notification().id());
+        assertEquals(42L, event.getValue().utilisateurId());
     }
 }

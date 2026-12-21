@@ -447,12 +447,18 @@ public class ReservationService {
         }
         reservation.setClasses(classes);
 
+        // responsableClasse = false  -> responsable de club : il réserve toujours au nom de son club
+        if (demandeur instanceof Etudiant responsable
+                && !Boolean.TRUE.equals(responsable.getResponsableClasse())
+                && request.getClubId() == null) {
+            throw erreur(HttpStatus.BAD_REQUEST, "Un responsable de club doit réserver au nom de son club.");
+        }
         if (request.getClubId() != null) {
             ClubAssociation club = clubRepository.findById(request.getClubId())
                     .orElseThrow(() -> erreur(HttpStatus.BAD_REQUEST, "Club ou association introuvable."));
             if (!(demandeur instanceof Etudiant etudiant) || club.getPresident() == null
                     || !club.getPresident().getId().equals(etudiant.getId())) {
-                throw erreur(HttpStatus.FORBIDDEN, "Seul le président étudiant peut effectuer une réservation au nom du club.");
+                throw erreur(HttpStatus.FORBIDDEN, "Seul le responsable du club peut effectuer une réservation au nom du club.");
             }
             reservation.setClub(club);
         }

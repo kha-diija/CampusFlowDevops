@@ -52,9 +52,6 @@ public class Notification {
     @Column(name = "code_evenement", length = 255)
     private String codeEvenement;
 
-    @Column(name = "email_envoye")
-    private Boolean emailEnvoye = false;
-
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "utilisateur_id", nullable = false)
     private Utilisateur utilisateur;

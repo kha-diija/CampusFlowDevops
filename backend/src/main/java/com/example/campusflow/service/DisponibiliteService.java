@@ -81,6 +81,63 @@ public class DisponibiliteService {
         return Optional.empty();
     }
 
+    /**
+     * Vérifie qu'un créneau hebdomadaire d'emploi du temps (jour + heures) ne chevauche aucune
+     * réservation EN_ATTENTE / ACCEPTEE, ni aucune affectation annuelle de club, pour au moins
+     * une date de la période [depuis ; jusqu'a]. Retourne la liste des conflits (vide = OK).
+     * Seules les dates >= depuis sont contrôlées : le passé est de l'historique.
+     */
+    @Transactional(readOnly = true)
+    public List<String> conflitsCreneauHebdomadaire(Long salleId, String jour, LocalTime debut, LocalTime fin,
+                                                     LocalDate depuis, LocalDate jusqua) {
+        List<String> conflits = new ArrayList<>();
+        for (AffectationAnnuelle affectation : affectationRepository.findBySalleId(salleId)) {
+            if (!jourCorrespond(affectation.getJourSemaine(), jourDeSemaine(jour))
+                    || !chevauche(debut, fin, affectation.getHeureDebut(), affectation.getHeureFin())) {
+                continue;
+            }
+            LocalDate d = max(depuis, affectation.getDateDebut());
+            LocalDate f = jusqua.isBefore(affectation.getDateFin()) ? jusqua : affectation.getDateFin();
+            for (LocalDate date = d; !date.isAfter(f); date = date.plusDays(1)) {
+                if (date.getDayOfWeek() == jourDeSemaine(jour)) {
+                    conflits.add("affectation annuelle d'un club le " + date);
+                    break;
+                }
+            }
+        }
+        for (Reservation reservation : reservationRepository.findBySalleIdAndStatutIn(salleId, BLOQUANTS)) {
+            for (LocalDate date = depuis; !date.isAfter(jusqua); date = date.plusDays(1)) {
+                if (date.getDayOfWeek() != jourDeSemaine(jour)) {
+                    continue;
+                }
+                for (Plage plage : plages(reservation, date)) {
+                    if (chevauche(debut, fin, plage.debut(), plage.fin())) {
+                        conflits.add("réservation #" + reservation.getId() + " ("
+                            + (reservation.getStatut() == StatutReservation.ACCEPTEE ? "acceptée" : "en attente")
+                            + ") le " + date + " de " + plage.debut() + " à " + plage.fin());
+                    }
+                }
+            }
+        }
+        return conflits;
+    }
+
+    private DayOfWeek jourDeSemaine(String jour) {
+        return switch (jour.trim().toUpperCase(java.util.Locale.ROOT)) {
+            case "LUNDI" -> DayOfWeek.MONDAY;
+            case "MARDI" -> DayOfWeek.TUESDAY;
+            case "MERCREDI" -> DayOfWeek.WEDNESDAY;
+            case "JEUDI" -> DayOfWeek.THURSDAY;
+            case "VENDREDI" -> DayOfWeek.FRIDAY;
+            case "SAMEDI" -> DayOfWeek.SATURDAY;
+            default -> DayOfWeek.SUNDAY;
+        };
+    }
+
+    private LocalDate max(LocalDate a, LocalDate b) {
+        return a.isAfter(b) ? a : b;
+    }
+
     @Transactional(readOnly = true)
     public List<OccupationDto> occupations(Long salleId, LocalDate date) {
         List<OccupationDto> result = new ArrayList<>();

@@ -32,6 +32,7 @@ public class DataInitializer implements CommandLineRunner {
     private final ClasseRepository classeRepository;
     private final SalleRepository salleRepository;
     private final EquipementRepository equipementRepository;
+    private final com.example.campusflow.repository.ClubAssociationRepository clubRepository;
 
     @Override
     public void run(String... args) {
@@ -80,8 +81,17 @@ public class DataInitializer implements CommandLineRunner {
         user.setRole(Role.ETUDIANT);
         user.setActif(true);
         user.setCne("ETU-001");
+        // false = responsable de club : il doit présider un club
         user.setResponsableClasse(false);
-        utilisateurRepository.save(user);
+        Etudiant saved = utilisateurRepository.save(user);
+        com.example.campusflow.entity.ClubAssociation club = clubRepository.findByNomIgnoreCase("Club Démo")
+            .orElseGet(() -> {
+                com.example.campusflow.entity.ClubAssociation nouveau = new com.example.campusflow.entity.ClubAssociation();
+                nouveau.setNom("Club Démo");
+                return nouveau;
+            });
+        club.setPresident(saved);
+        clubRepository.save(club);
     }
 
     /**

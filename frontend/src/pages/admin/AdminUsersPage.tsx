@@ -5,7 +5,6 @@ import { Alert } from '@/components/ui/alert'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Card } from '@/components/ui/card'
-import { Checkbox } from '@/components/ui/checkbox'
 import { ConfirmDialog } from '@/components/ui/confirm-dialog'
 import { Input } from '@/components/ui/input'
 import { Modal } from '@/components/ui/modal'
@@ -14,6 +13,7 @@ import { Skeleton } from '@/components/ui/skeleton'
 import { Table } from '@/components/ui/table'
 import { adminUserService, type AdminUser } from '@/services/adminUserService'
 import { reservationService } from '@/services/reservationService'
+import { useAuth } from '@/hooks/useAuth'
 import type { Role } from '@/types'
 
 interface UserForm {
@@ -26,13 +26,15 @@ interface UserForm {
   cne: string
   responsableClasse: boolean
   classeIds: number[]
+  clubNom: string
 }
 
 const EMPTY_FORM: UserForm = {
-  nom: '', prenom: '', email: '', password: '', role: 'ETUDIANT', matricule: '', cne: '', responsableClasse: false, classeIds: [],
+  nom: '', prenom: '', email: '', password: '', role: 'ETUDIANT', matricule: '', cne: '', responsableClasse: true, classeIds: [], clubNom: '',
 }
 
 export function AdminUsersPage() {
+  const { user: currentUser } = useAuth()
   const [users, setUsers] = useState<AdminUser[]>([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
@@ -93,6 +95,7 @@ export function AdminUsersPage() {
       cne: user.cne ?? '',
       responsableClasse: Boolean(user.responsableClasse),
       classeIds: (user.classes ?? []).map((classe) => classe.id),
+      clubNom: user.clubNom ?? '',
     })
     setFormOpen(true)
   }
@@ -112,6 +115,7 @@ export function AdminUsersPage() {
           cne: form.role === 'ETUDIANT' ? form.cne : undefined,
           responsableClasse: form.role === 'ETUDIANT' ? form.responsableClasse : undefined,
           classeIds: form.role === 'ETUDIANT' ? form.classeIds : undefined,
+          clubNom: form.role === 'ETUDIANT' && !form.responsableClasse ? form.clubNom.trim() : undefined,
         })
       } else {
         await adminUserService.create({
@@ -124,6 +128,7 @@ export function AdminUsersPage() {
           cne: form.role === 'ETUDIANT' ? form.cne : undefined,
           responsableClasse: form.role === 'ETUDIANT' ? form.responsableClasse : undefined,
           classeIds: form.role === 'ETUDIANT' ? form.classeIds : undefined,
+          clubNom: form.role === 'ETUDIANT' && !form.responsableClasse ? form.clubNom.trim() : undefined,
         })
       }
       setFormOpen(false)
@@ -180,14 +185,20 @@ export function AdminUsersPage() {
       {user.role === 'PROF'
         ? (user.matricule || '—')
         : user.role === 'ETUDIANT'
-          ? `${user.cne || '—'}${(user.classes?.length ?? 0) > 0 ? ` · ${user.classes.map((classe) => classe.nom).join(', ')}` : ''}`
+          ? `${user.cne || '—'} · ${user.responsableClasse
+            ? `Resp. classe${(user.classes?.length ?? 0) > 0 ? ` (${user.classes.map((classe) => classe.nom).join(', ')})` : ''}`
+            : `Resp. club${user.clubNom ? ` (${user.clubNom})` : ''}`}`
           : '—'}
     </span>,
     <Badge key="status" variant={user.actif ? 'success' : 'danger'}>{user.actif ? 'Actif' : 'Inactif'}</Badge>,
     <div key="actions" className="flex items-center gap-1">
       <Button size="sm" variant="ghost" onClick={() => openEdit(user)} aria-label="Modifier"><Pencil className="h-4 w-4" /></Button>
-      <Button size="sm" variant="ghost" onClick={() => setResetTarget(user)} aria-label="Réinitialiser"><KeyRound className="h-4 w-4" /></Button>
-      <Button size="sm" variant="ghost" onClick={() => setStatusTarget(user)} aria-label={user.actif ? 'Désactiver' : 'Activer'}>
+      <Button size="sm" variant="ghost" disabled={user.role === 'ADMIN' && user.id !== currentUser?.id}
+        title={user.role === 'ADMIN' && user.id !== currentUser?.id ? 'Un administrateur ne peut pas modifier le mot de passe d’un autre administrateur' : undefined}
+        onClick={() => setResetTarget(user)} aria-label="Réinitialiser"><KeyRound className="h-4 w-4" /></Button>
+      <Button size="sm" variant="ghost" disabled={user.role === 'ADMIN' && user.actif && user.id !== currentUser?.id}
+        title={user.role === 'ADMIN' && user.actif && user.id !== currentUser?.id ? 'Un administrateur ne peut pas désactiver un autre administrateur' : undefined}
+        onClick={() => setStatusTarget(user)} aria-label={user.actif ? 'Désactiver' : 'Activer'}>
         {user.actif ? <UserX className="h-4 w-4" /> : <UserCheck className="h-4 w-4" />}
       </Button>
     </div>,
@@ -241,9 +252,15 @@ export function AdminUsersPage() {
           {form.role === 'PROF' && <Input label="Matricule" value={form.matricule} onChange={(event) => setForm({ ...form, matricule: event.target.value })} required />}
           {form.role === 'ETUDIANT' && <>
             <Input label="CNE" value={form.cne} onChange={(event) => setForm({ ...form, cne: event.target.value })} required />
-            <Checkbox label="Responsable de classe" checked={form.responsableClasse} onChange={(event) => setForm({ ...form, responsableClasse: event.target.checked })} />
+            <Select label="Type de responsable" value={form.responsableClasse ? 'CLASSE' : 'CLUB'} onChange={(event) => setForm({ ...form, responsableClasse: event.target.value === 'CLASSE' })}>
+              <option value="CLASSE">Responsable de classe</option>
+              <option value="CLUB">Responsable de club</option>
+            </Select>
+            {!form.responsableClasse && (
+              <Input label="Nom du club / association" value={form.clubNom} onChange={(event) => setForm({ ...form, clubNom: event.target.value })} required />
+            )}
             <div className="space-y-2">
-              <p className="text-[10px] font-medium uppercase tracking-[0.18em] text-text-secondary">Classes de l’étudiant</p>
+              <p className="text-[10px] font-medium uppercase tracking-[0.18em] text-text-secondary">{form.responsableClasse ? 'Classes dont il est responsable' : 'Classes de l’étudiant (facultatif)'}</p>
               <div className="flex flex-wrap gap-3">
                 {classes.data?.map((classe) => (
                   <label key={classe.id} className="inline-flex items-center gap-2 text-sm text-text-secondary">
