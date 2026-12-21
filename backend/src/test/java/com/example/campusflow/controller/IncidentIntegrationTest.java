@@ -6,9 +6,11 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import com.example.campusflow.entity.Etudiant;
+import com.example.campusflow.entity.Classe;
 import com.example.campusflow.entity.Salle;
 import com.example.campusflow.enums.Role;
 import com.example.campusflow.repository.IncidentRepository;
+import com.example.campusflow.repository.ClasseRepository;
 import com.example.campusflow.repository.SalleRepository;
 import com.example.campusflow.repository.UtilisateurRepository;
 import com.example.campusflow.security.JwtService;
@@ -23,6 +25,7 @@ import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 import org.springframework.transaction.annotation.Transactional;
+import java.util.List;
 import org.springframework.web.context.WebApplicationContext;
 
 @SpringBootTest
@@ -33,6 +36,7 @@ class IncidentIntegrationTest {
     @Autowired UtilisateurRepository utilisateurRepository;
     @Autowired SalleRepository salleRepository;
     @Autowired IncidentRepository incidentRepository;
+    @Autowired ClasseRepository classeRepository;
     @Autowired JwtService jwtService;
     MockMvc mockMvc;
     Salle salle;
@@ -110,10 +114,25 @@ class IncidentIntegrationTest {
                 .andExpect(jsonPath("$.reservationsEnAttente").value(0));
     }
 
+    @Test
+    void bearerJwtEtudiantSansResponsabiliteEstRefuse() throws Exception {
+        Etudiant student = new Etudiant();
+        student.setNom("Sans"); student.setPrenom("Responsabilité"); student.setEmail("sans.responsabilite@test.edu");
+        student.setMotDePasse("test-hash"); student.setCne("CNE-SANS-RESP"); student.setRole(Role.ETUDIANT);
+        student = utilisateurRepository.save(student);
+        String token = jwtService.generateToken(student.getEmail(), student.getId(), Role.ETUDIANT.name());
+
+        mockMvc.perform(get("/notifications/non-lues").header("Authorization", "Bearer " + token))
+                .andExpect(status().isUnauthorized());
+    }
+
     private void createStudent(String email, String cne) {
         Etudiant student = new Etudiant();
         student.setNom("Incident"); student.setPrenom("Test"); student.setEmail(email);
         student.setMotDePasse("test-hash"); student.setCne(cne); student.setRole(Role.ETUDIANT);
+        student.setResponsableClasse(true);
+        Classe classe = new Classe(); classe.setNom("Classe " + cne); classe.setNiveau("1"); classe.setFiliere("Test");
+        student.setClasses(List.of(classeRepository.save(classe)));
         utilisateurRepository.save(student);
     }
 }

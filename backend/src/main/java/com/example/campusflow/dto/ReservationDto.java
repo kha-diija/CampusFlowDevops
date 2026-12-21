@@ -30,6 +30,7 @@ public record ReservationDto(
         String frequence,
         List<String> jours,
         Long clubId,
+        String clubNom,
         List<Long> equipementIds,
         List<Long> classeIds,
         List<OccurrenceReservationDto> occurrences) {

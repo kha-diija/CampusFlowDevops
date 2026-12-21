@@ -5,13 +5,16 @@ import com.example.campusflow.dto.CreateUserRequest;
 import com.example.campusflow.dto.ResetPasswordRequest;
 import com.example.campusflow.dto.UpdateUserRequest;
 import com.example.campusflow.dto.ClasseOptionDto;
+import com.example.campusflow.dto.ClubOptionDto;
 import com.example.campusflow.entity.Administrateur;
 import com.example.campusflow.entity.Classe;
+import com.example.campusflow.entity.ClubAssociation;
 import com.example.campusflow.entity.Enseignant;
 import com.example.campusflow.entity.Etudiant;
 import com.example.campusflow.entity.Utilisateur;
 import com.example.campusflow.enums.Role;
 import com.example.campusflow.repository.ClasseRepository;
+import com.example.campusflow.repository.EtudiantRepository;
 import com.example.campusflow.repository.UtilisateurRepository;
 import java.util.List;
 import java.util.Objects;
@@ -27,9 +30,11 @@ import org.springframework.web.server.ResponseStatusException;
 public class AdminUserService {
 
     private final UtilisateurRepository utilisateurRepository;
+    private final EtudiantRepository etudiantRepository;
     private final ClasseRepository classeRepository;
     private final PasswordEncoder passwordEncoder;
     private final AuditService auditService;
+    private final AdminClubService adminClubService;
 
     @Transactional(readOnly = true)
     public List<AdminUserResponse> findAll() {
@@ -57,9 +62,12 @@ public class AdminUserService {
                 if (request.cne() == null || request.cne().isBlank()) {
                     throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Le CNE est obligatoire pour un étudiant.");
                 }
+                if (etudiantRepository.existsByCne(request.cne().trim())) {
+                    throw new ResponseStatusException(HttpStatus.CONFLICT, "Ce CNE est déjà utilisé.");
+                }
                 Etudiant etudiant = new Etudiant();
                 etudiant.setCne(request.cne().trim());
-                etudiant.setResponsableClasse(Boolean.TRUE.equals(request.responsableClasse()));
+                etudiant.setResponsableClasse(classRepresentative(request));
                 yield etudiant;
             }
         };
@@ -72,8 +80,14 @@ public class AdminUserService {
         utilisateur.setActif(true);
         if (utilisateur instanceof Etudiant etudiant) {
             etudiant.setClasses(chargerClasses(request.classeIds()));
+            verifierResponsabilites(etudiant.getResponsableClasse(), clubPresident(request),
+                etudiant.getClasses(), request.clubIds());
         }
         Utilisateur saved = utilisateurRepository.save(utilisateur);
+        if (saved instanceof Etudiant etudiant && clubPresident(request)) {
+            ClubAssociation club = adminClubService.chargerClubsActifs(request.clubIds()).get(0);
+            adminClubService.affecterPresident(club, etudiant.getId());
+        }
         auditService.enregistrerAction("UTILISATEUR_CREE:" + saved.getId(), null,
             "EMAIL=" + saved.getEmail() + ";ROLE=" + saved.getRole());
         return toResponse(saved);
@@ -102,11 +116,31 @@ public class AdminUserService {
             if (request.cne() == null || request.cne().isBlank()) {
                 throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Le CNE est obligatoire pour un étudiant.");
             }
-            etudiantRepositoryCneUnique(request.cne(), id);
+            verifierCneUnique(request.cne(), id);
             etudiant.setCne(request.cne().trim());
-            etudiant.setResponsableClasse(Boolean.TRUE.equals(request.responsableClasse()));
-            if (request.classeIds() != null) {
-                etudiant.setClasses(chargerClasses(request.classeIds()));
+            boolean responsableClasse = request.isClassRepresentative() != null
+                ? request.isClassRepresentative()
+                : request.responsableClasse() != null ? request.responsableClasse()
+                : Boolean.TRUE.equals(etudiant.getResponsableClasse());
+            boolean presidentClub = request.isClubPresident() != null
+                ? request.isClubPresident() : etudiant.getClubPreside() != null;
+            List<Classe> classes = request.classeIds() == null ? etudiant.getClasses() : chargerClasses(request.classeIds());
+            List<Long> clubIds = request.clubIds() == null
+                ? etudiant.getClubPreside() == null ? List.of() : List.of(etudiant.getClubPreside().getId())
+                : request.clubIds();
+            verifierResponsabilites(responsableClasse, presidentClub, classes, clubIds);
+            etudiant.setResponsableClasse(responsableClasse);
+            if (request.classeIds() != null) etudiant.setClasses(classes);
+            utilisateurRepository.save(etudiant);
+            List<ClubAssociation> clubsActuels = adminClubService.clubsPresidesPar(etudiant.getId());
+            if (presidentClub) {
+                ClubAssociation clubSelectionne = adminClubService.chargerClubsActifs(clubIds).get(0);
+                if (!clubsActuels.isEmpty() && !clubsActuels.get(0).getId().equals(clubSelectionne.getId())) {
+                    adminClubService.affecterPresident(clubsActuels.get(0), null);
+                }
+                adminClubService.affecterPresident(clubSelectionne, etudiant.getId());
+            } else if (!clubsActuels.isEmpty()) {
+                adminClubService.affecterPresident(clubsActuels.get(0), null);
             }
         }
 
@@ -147,6 +181,9 @@ public class AdminUserService {
                     "Impossible de désactiver le dernier administrateur actif.");
             }
         }
+        if (!actif && utilisateur instanceof Etudiant etudiant && etudiant.getClubPreside() != null) {
+            adminClubService.affecterPresident(etudiant.getClubPreside(), null);
+        }
         utilisateur.setActif(actif);
         return utilisateurRepository.save(utilisateur);
     }
@@ -156,8 +193,10 @@ public class AdminUserService {
             .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Utilisateur introuvable."));
     }
 
-    private void etudiantRepositoryCneUnique(String cne, Long id) {
-        // L'unicité CNE est contrôlée par la contrainte JPA; aucune recherche supplémentaire requise ici.
+    private void verifierCneUnique(String cne, Long id) {
+        if (etudiantRepository.existsByCneAndIdNot(cne.trim(), id)) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "Ce CNE est déjà utilisé.");
+        }
     }
 
     private AdminUserResponse toResponse(Utilisateur utilisateur) {
@@ -169,9 +208,45 @@ public class AdminUserService {
                 .map(classe -> new ClasseOptionDto(classe.getId(), classe.getNom(), classe.getFiliere(), classe.getNiveau()))
                 .toList()
             : List.of();
+        List<ClubOptionDto> clubs = utilisateur instanceof Etudiant etudiant
+            ? adminClubService.clubsPresidesPar(etudiant.getId()).stream()
+                .map(club -> new ClubOptionDto(club.getId(), club.getNom(), club.getActif())).toList()
+            : List.of();
+        Boolean president = utilisateur instanceof Etudiant ? !clubs.isEmpty() : null;
         return new AdminUserResponse(
             utilisateur.getId(), utilisateur.getNom(), utilisateur.getPrenom(), utilisateur.getEmail(),
-            utilisateur.getRole(), utilisateur.getActif(), matricule, cne, responsable, classes);
+            utilisateur.getRole(), utilisateur.getActif(), matricule, cne, responsable, classes,
+            responsable, president, clubs);
+    }
+
+    private boolean classRepresentative(CreateUserRequest request) {
+        return request.isClassRepresentative() != null ? request.isClassRepresentative()
+            : Boolean.TRUE.equals(request.responsableClasse());
+    }
+
+    private boolean clubPresident(CreateUserRequest request) {
+        return request.isClubPresident() != null ? request.isClubPresident()
+            : request.clubIds() != null && !request.clubIds().isEmpty();
+    }
+
+    private void verifierResponsabilites(boolean responsableClasse, boolean presidentClub,
+                                         List<Classe> classes, List<Long> clubIds) {
+        if (!responsableClasse && !presidentClub) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
+                "Un étudiant doit avoir au moins une responsabilité : représentant de classe ou président de club.");
+        }
+        if (responsableClasse && (classes == null || classes.isEmpty())) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
+                "Sélectionnez au moins une classe pour le responsable de classe.");
+        }
+        if (presidentClub && (clubIds == null || clubIds.size() != 1 || clubIds.get(0) == null)) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
+                "Sélectionnez exactement un club actif pour le président de club.");
+        }
+        if (!presidentClub && clubIds != null && !clubIds.isEmpty()) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
+                "Un club ne peut être attribué que si la responsabilité de président est activée.");
+        }
     }
 
     private List<Classe> chargerClasses(List<Long> classeIds) {

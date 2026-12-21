@@ -16,10 +16,14 @@ public record CreateUserRequest(
     String matricule,
     String cne,
     Boolean responsableClasse,
-    List<Long> classeIds
+    List<Long> classeIds,
+    Boolean isClassRepresentative,
+    Boolean isClubPresident,
+    List<Long> clubIds
 ) {
     public CreateUserRequest(String nom, String prenom, String email, String password, Role role,
                              String matricule, String cne, Boolean responsableClasse) {
-        this(nom, prenom, email, password, role, matricule, cne, responsableClasse, null);
+        this(nom, prenom, email, password, role, matricule, cne, responsableClasse, null,
+            responsableClasse, false, null);
     }
 }

@@ -23,6 +23,18 @@ public class Etudiant extends Utilisateur {
     @Column(name = "responsable_classe", nullable = false)
     private Boolean responsableClasse = false;
 
+    public Boolean getIsClassRepresentative() {
+        return responsableClasse;
+    }
+
+    public void setIsClassRepresentative(Boolean isClassRepresentative) {
+        this.responsableClasse = isClassRepresentative;
+    }
+
+    public Boolean getIsClubPresident() {
+        return clubPreside != null;
+    }
+
     @Column(name = "cne", unique = true, nullable = false)
     private String cne;
 

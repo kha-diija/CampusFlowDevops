@@ -9,6 +9,7 @@ import { PageHeader } from '@/components/etudiant/PageHeader'
 import { getErrorMessage } from '@/lib/apiError'
 import { fieldClass } from '@/lib/format'
 import { reservationService } from '@/services/reservationService'
+import { adminClubService } from '@/services/adminClubService'
 
 const statusLabel: Record<string, string> = {
   EN_ATTENTE: 'En attente', ACCEPTEE: 'Acceptée', REFUSEE: 'Refusée', ANNULEE: 'Annulée', TERMINEE: 'Terminée',
@@ -50,7 +51,7 @@ export function AdminReservationsPage() {
   const stats = useQuery({ queryKey: ['admin-reservation-stats'], queryFn: reservationService.stats })
   const cancellations = useQuery({ queryKey: ['admin-cancellations'], queryFn: reservationService.annulationsDetail })
   const rooms = useQuery({ queryKey: ['admin-booking-rooms'], queryFn: reservationService.sallesAdmin })
-  const clubs = useQuery({ queryKey: ['admin-booking-clubs'], queryFn: reservationService.clubs })
+  const clubs = useQuery({ queryKey: ['admin-booking-clubs'], queryFn: adminClubService.listActive })
   const years = useQuery({ queryKey: ['annees-universitaires'], queryFn: reservationService.annees })
   const assignments = useQuery({ queryKey: ['annual-assignments'], queryFn: reservationService.affectations })
   const history = useQuery({
@@ -127,6 +128,7 @@ export function AdminReservationsPage() {
             <div className="min-w-0 flex-1">
               <div className="flex flex-wrap items-center gap-2"><h3 className="font-bold text-text-primary">{reservation.salleNom}</h3><span className="rounded-full border border-border px-2.5 py-1 text-xs">{statusLabel[reservation.statut]}</span><span className="text-xs text-text-secondary">{reservation.typeReservation === 'PONCTUELLE' ? 'Ponctuelle' : 'Récurrente'}</span></div>
               <p className="mt-1 text-sm text-text-secondary">{reservation.demandeur} · {reservation.typeActivite ?? 'Activité'} · {reservation.nombreParticipants} participant(s)</p>
+              {reservation.clubNom && <p className="mt-1 text-sm font-semibold text-brand-orange">Au nom du club : {reservation.clubNom}</p>}
               <p className="mt-1 text-sm text-text-secondary">{reservation.typeReservation === 'PONCTUELLE' ? reservation.date : `${reservation.dateDebut} → ${reservation.dateFin}`} · {reservation.heureDebut}–{reservation.heureFin}</p>
               <p className="mt-2 text-sm text-text-primary">{reservation.motif}</p>
               {reservation.motifRefus && <p className="mt-2 text-sm text-red-300">Refus : {reservation.motifRefus}</p>}

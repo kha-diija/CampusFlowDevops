@@ -42,6 +42,7 @@ export interface Reservation {
   frequence: string | null
   jours: string[]
   clubId: number | null
+  clubNom: string | null
   equipementIds: number[]
   classeIds: number[]
   occurrences: ReservationOccurrence[]

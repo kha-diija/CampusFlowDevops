@@ -9,6 +9,7 @@ import { MainLayout } from '@/components/layout/MainLayout'
 import { useAuth } from '@/hooks/useAuth'
 import { AdminDashboardPage } from '@/pages/admin/AdminDashboardPage'
 import { AdminUsersPage } from '@/pages/admin/AdminUsersPage'
+import { AdminClubsPage } from '@/pages/admin/AdminClubsPage'
 import { AdminSallesPage } from '@/pages/admin/AdminSallesPage'
 import { AdminEmploisDuTempsPage } from '@/pages/admin/AdminEmploisDuTempsPage'
 import { AdminReservationsPage } from '@/pages/admin/AdminReservationsPage'
@@ -74,6 +75,7 @@ export function AppRoutes() {
       <Route path="/dashboard" element={<Shell><RoleDashboard /></Shell>} />
 
       <Route path="/admin/users" element={<Shell admin><AdminUsersPage /></Shell>} />
+      <Route path="/admin/clubs" element={<Shell admin><AdminClubsPage /></Shell>} />
       <Route path="/admin/salles" element={<Shell admin><AdminSallesPage /></Shell>} />
       <Route path="/admin/emplois-du-temps" element={<Shell admin><AdminEmploisDuTempsPage /></Shell>} />
       <Route path="/admin/reservations" element={<Shell admin><AdminReservationsPage /></Shell>} />

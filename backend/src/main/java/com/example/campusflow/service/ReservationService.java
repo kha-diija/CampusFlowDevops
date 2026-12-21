@@ -423,6 +423,13 @@ public class ReservationService {
 
     private void appliquerRelationsEtVerifier(Salle salle, Utilisateur demandeur, ReservationRequest request,
                                                Reservation reservation) {
+        boolean activiteClub = request.getTypeActivite() == com.example.campusflow.enums.TypeActivite.ACTIVITE_CLUB;
+        if (activiteClub && (demandeur.getRole() != Role.ETUDIANT || request.getClubId() == null)) {
+            throw erreur(HttpStatus.BAD_REQUEST, "Une activité de club doit être demandée par son président avec un club sélectionné.");
+        }
+        if (!activiteClub && request.getClubId() != null) {
+            throw erreur(HttpStatus.BAD_REQUEST, "Un club ne peut être associé qu’à une activité de club.");
+        }
         List<Long> equipementIds = request.getEquipementIds() == null ? List.of() : request.getEquipementIds();
         Set<Long> disponibles = salle.getEquipementListe().stream().map(Equipement::getId).collect(Collectors.toSet());
         if (!disponibles.containsAll(equipementIds)) {
@@ -450,6 +457,9 @@ public class ReservationService {
         if (request.getClubId() != null) {
             ClubAssociation club = clubRepository.findById(request.getClubId())
                     .orElseThrow(() -> erreur(HttpStatus.BAD_REQUEST, "Club ou association introuvable."));
+            if (!Boolean.TRUE.equals(club.getActif())) {
+                throw erreur(HttpStatus.CONFLICT, "Ce club est inactif et ne peut pas réserver de salle.");
+            }
             if (!(demandeur instanceof Etudiant etudiant) || club.getPresident() == null
                     || !club.getPresident().getId().equals(etudiant.getId())) {
                 throw erreur(HttpStatus.FORBIDDEN, "Seul le président étudiant peut effectuer une réservation au nom du club.");
@@ -758,6 +768,7 @@ public class ReservationService {
                 reservation.getUtilisateur().getId(), reservation.getUtilisateur().getPrenom() + " " + reservation.getUtilisateur().getNom(),
                 reservation.getSalle().getId(), reservation.getSalle().getNom(), date, dateDebut, dateFin,
                 heureDebut, heureFin, frequence, jours, reservation.getClub() == null ? null : reservation.getClub().getId(),
+                reservation.getClub() == null ? null : reservation.getClub().getNom(),
                 reservation.getEquipements().stream().map(Equipement::getId).toList(),
                 reservation.getClasses().stream().map(Classe::getId).toList(), occurrences);
     }

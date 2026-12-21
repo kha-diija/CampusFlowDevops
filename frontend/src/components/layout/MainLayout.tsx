@@ -16,6 +16,7 @@ const TITLES: Record<string, string> = {
   '/signalements': 'Signalements',
   '/indisponibilites': 'Indisponibilités',
   '/admin/users': 'Gestion des utilisateurs',
+  '/admin/clubs': 'Gestion des clubs',
   '/admin/salles': 'Gestion des salles',
   '/admin/emplois-du-temps': 'Gestion des emplois du temps',
   '/admin/reservations': 'Gestion des réservations',

@@ -1,4 +1,4 @@
-import { AlertTriangle, Bell, CalendarClock, CalendarDays, Building2, History, LayoutDashboard, LogOut, Megaphone, UserRound, Users, type LucideIcon } from 'lucide-react'
+import { AlertTriangle, Bell, CalendarClock, CalendarDays, Building2, History, LayoutDashboard, LogOut, Megaphone, UserRound, Users, UsersRound, type LucideIcon } from 'lucide-react'
 import { NavLink, useNavigate } from 'react-router-dom'
 import type { Role } from '@/types'
 import { useAuth } from '@/hooks/useAuth'
@@ -27,6 +27,7 @@ const navItems: NavItem[] = [
 const adminNavItems: NavItem[] = [
   { label: 'Tableau de bord', to: '/dashboard', icon: LayoutDashboard, end: true },
   { label: 'Gestion des utilisateurs', to: '/admin/users', icon: Users },
+  { label: 'Gestion des clubs', to: '/admin/clubs', icon: UsersRound },
   { label: 'Gestion des salles', to: '/admin/salles', icon: Building2 },
   { label: 'Gestion des emplois du temps', to: '/admin/emplois-du-temps', icon: CalendarDays },
   { label: 'Gestion des réservations', to: '/admin/reservations', icon: CalendarClock },

@@ -8,6 +8,8 @@ export interface AdminUserClasse {
   niveau: string
 }
 
+export interface AdminUserClub { id: number; nom: string; actif: boolean }
+
 export interface AdminUser {
   id: number
   nom: string
@@ -19,6 +21,9 @@ export interface AdminUser {
   cne: string | null
   responsableClasse: boolean | null
   classes: AdminUserClasse[]
+  isClassRepresentative: boolean | null
+  isClubPresident: boolean | null
+  clubs: AdminUserClub[]
 }
 
 export interface CreateUserPayload {
@@ -31,6 +36,9 @@ export interface CreateUserPayload {
   cne?: string
   responsableClasse?: boolean
   classeIds?: number[]
+  isClassRepresentative?: boolean
+  isClubPresident?: boolean
+  clubIds?: number[]
 }
 
 export interface UpdateUserPayload {
@@ -42,6 +50,9 @@ export interface UpdateUserPayload {
   cne?: string
   responsableClasse?: boolean
   classeIds?: number[]
+  isClassRepresentative?: boolean
+  isClubPresident?: boolean
+  clubIds?: number[]
 }
 
 export const adminUserService = {

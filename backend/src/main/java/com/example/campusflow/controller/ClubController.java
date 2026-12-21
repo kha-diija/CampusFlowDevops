@@ -24,7 +24,7 @@ public class ClubController {
         Utilisateur user = utilisateurRepository.findByEmail(authentication.getName())
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Utilisateur introuvable."));
         if (!(user instanceof com.example.campusflow.entity.Etudiant)) return List.of();
-        return repository.findByPresidentId(user.getId()).stream()
+        return repository.findByPresidentIdAndActifTrue(user.getId()).stream()
                 .map(club -> new ClubResponse(club.getId(), club.getNom())).toList();
     }
 

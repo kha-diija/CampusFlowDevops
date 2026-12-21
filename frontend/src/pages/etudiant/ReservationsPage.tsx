@@ -134,6 +134,14 @@ export function ReservationsPage() {
     setNotice(null)
     if (!salleId) { setErrorMessage('Choisissez une salle disponible.'); return }
     if (!motif.trim()) { setErrorMessage('Le motif est obligatoire.'); return }
+    if (isStudent && effectiveTypeActivite === 'ACTIVITE_CLUB' && !clubId) {
+      setErrorMessage('Sélectionnez le club au nom duquel la demande est effectuée.')
+      return
+    }
+    if (isStudent && effectiveTypeActivite !== 'ACTIVITE_CLUB' && clubId) {
+      setErrorMessage('Le club ne peut être associé qu’à une activité de club.')
+      return
+    }
     if (isTeacher && (effectiveTypeActivite === 'EXAMEN' || effectiveTypeActivite === 'COURS_RATTRAPAGE') && classeIds.length === 0) {
       setErrorMessage('Sélectionnez au moins une classe pour un examen ou un cours de rattrapage.')
       return
@@ -213,7 +221,7 @@ export function ReservationsPage() {
             <Field label="Heure de début"><input required type="time" min="08:00" max="17:59" className={fieldClass} value={heureDebut} onChange={(e) => setHeureDebut(e.target.value)} /></Field>
             <Field label="Heure de fin"><input required type="time" min="08:01" max="18:00" className={fieldClass} value={heureFin} onChange={(e) => setHeureFin(e.target.value)} /></Field>
             <Field label="Participants"><input required type="number" min="1" className={fieldClass} value={nombreParticipants} onChange={(e) => setNombreParticipants(e.target.value)} /></Field>
-            <Field label="Type d’activité"><select className={fieldClass} value={effectiveTypeActivite} onChange={(e) => setTypeActivite(e.target.value as ActivityType)}>
+            <Field label="Type d’activité"><select className={fieldClass} value={effectiveTypeActivite} onChange={(e) => { const activity = e.target.value as ActivityType; setTypeActivite(activity); if (activity !== 'ACTIVITE_CLUB') setClubId('') }}>
               {activities.map((activity) => <option key={activity.value} value={activity.value}>{activity.label}</option>)}
             </select></Field>
             {isStudent && reservationType === 'RECURRENTE' && <Field label="Année universitaire"><select required className={fieldClass} value={anneeId} onChange={(e) => setAnneeId(e.target.value)}>
@@ -226,7 +234,7 @@ export function ReservationsPage() {
               <input type="checkbox" checked={jours.includes(value)} onChange={(e) => setJours((prev) => e.target.checked ? [...prev, value] : prev.filter((day) => day !== value))} />{label}
             </label>)}</div>
           </div>}
-          {isStudent && clubs.data && clubs.data.length > 0 && <Field label="Club / association (facultatif)"><select className={fieldClass} value={clubId} onChange={(e) => setClubId(e.target.value)}><option value="">Réservation personnelle</option>{clubs.data.map((club) => <option key={club.id} value={club.id}>{club.nom}</option>)}</select></Field>}
+          {isStudent && effectiveTypeActivite === 'ACTIVITE_CLUB' && <Field label="Club / association (obligatoire)"><select required className={fieldClass} value={clubId} onChange={(e) => setClubId(e.target.value)}><option value="">Sélectionner un club actif…</option>{clubs.data?.map((club) => <option key={club.id} value={club.id}>{club.nom}</option>)}</select>{clubs.data?.length === 0 && <span className="text-xs text-error">Aucun club actif ne vous est attribué comme président.</span>}</Field>}
           {classes.data && classes.data.length > 0 && <div className="space-y-2">
             <p className="text-sm font-medium text-text-secondary">
               Classes concernées{isTeacher && (effectiveTypeActivite === 'EXAMEN' || effectiveTypeActivite === 'COURS_RATTRAPAGE') ? ' (obligatoire)' : ' (facultatif)'}
@@ -263,6 +271,7 @@ export function ReservationsPage() {
           <div className="flex items-start justify-between gap-3"><div><h3 className="font-bold text-text-primary">{booking.salleNom}</h3><p className="mt-1 text-sm text-text-secondary">{booking.typeReservation === 'PONCTUELLE' ? booking.date : `${booking.dateDebut} → ${booking.dateFin}`} · {booking.heureDebut}–{booking.heureFin}</p></div>
             <span className="rounded-full border border-border px-3 py-1 text-xs font-semibold text-text-primary">{statusLabel[booking.statut]}</span></div>
           <p className="mt-2 text-xs uppercase tracking-[0.14em] text-text-secondary">{booking.typeActivite ? ACTIVITY_LABEL[booking.typeActivite] ?? booking.typeActivite : 'Activité'}</p>
+          {booking.clubNom && <p className="mt-1 text-xs font-semibold text-brand-orange">Réservation au nom du club : {booking.clubNom}</p>}
           <p className="mt-3 text-sm text-text-secondary">{booking.motif}</p>
           {booking.motifRefus && <p className="mt-2 rounded-lg bg-red-500/10 p-3 text-sm text-red-300">Motif du refus : {booking.motifRefus}</p>}
           {booking.typeReservation === 'RECURRENTE' && <p className="mt-2 text-xs text-text-secondary">{booking.occurrences.length} occurrence(s) · {booking.frequence}</p>}
