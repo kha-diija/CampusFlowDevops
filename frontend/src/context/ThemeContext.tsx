@@ -7,12 +7,21 @@ interface ThemeContextValue {
 }
 
 const ThemeContext = createContext<ThemeContextValue | undefined>(undefined)
+const THEME_MIGRATION_KEY = 'campusflow-theme-migration'
+const THEME_MIGRATION_VERSION = 'light-default-v1'
+
+const readInitialTheme = (): 'dark' | 'light' => {
+  if (localStorage.getItem(THEME_MIGRATION_KEY) !== THEME_MIGRATION_VERSION) {
+    // L'ancienne version persistait « dark » même lorsque l'utilisateur n'avait pas choisi de thème.
+    localStorage.setItem('campusflow-theme', 'light')
+    localStorage.setItem(THEME_MIGRATION_KEY, THEME_MIGRATION_VERSION)
+    return 'light'
+  }
+  return localStorage.getItem('campusflow-theme') === 'dark' ? 'dark' : 'light'
+}
 
 export function ThemeProvider({ children }: { children: ReactNode }) {
-  const [theme, setTheme] = useState<'dark' | 'light'>(() => {
-    const storedTheme = localStorage.getItem('campusflow-theme')
-    return storedTheme === 'light' ? 'light' : 'dark'
-  })
+  const [theme, setTheme] = useState<'dark' | 'light'>(readInitialTheme)
 
   useEffect(() => {
     document.documentElement.dataset.theme = theme

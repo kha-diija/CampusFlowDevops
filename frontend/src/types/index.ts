@@ -7,6 +7,8 @@ export interface User {
   email: string
   role: Role
   actif?: boolean
+  isClassRepresentative?: boolean
+  isClubPresident?: boolean
   autorisePublication?: boolean | null
   dateCreation?: string
 }

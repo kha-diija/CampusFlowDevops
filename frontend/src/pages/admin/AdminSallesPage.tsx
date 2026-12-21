@@ -62,6 +62,8 @@ export function AdminSallesPage() {
   }
 
   useEffect(() => {
+    // Existing initial-load pattern; state updates happen asynchronously after the request resolves.
+    // eslint-disable-next-line react-hooks/set-state-in-effect
     void loadData()
   }, [])
 

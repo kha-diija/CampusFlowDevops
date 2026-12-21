@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState, type FormEvent } from 'react'
+import { useQuery } from '@tanstack/react-query'
 import { GraduationCap, KeyRound, Pencil, Plus, Search, ShieldCheck, UserCheck, UserX, Users } from 'lucide-react'
 import { Alert } from '@/components/ui/alert'
 import { Badge } from '@/components/ui/badge'
@@ -12,6 +13,8 @@ import { Select } from '@/components/ui/select'
 import { Skeleton } from '@/components/ui/skeleton'
 import { Table } from '@/components/ui/table'
 import { adminUserService, type AdminUser } from '@/services/adminUserService'
+import { adminClubService } from '@/services/adminClubService'
+import { reservationService } from '@/services/reservationService'
 import type { Role } from '@/types'
 
 interface UserForm {
@@ -23,10 +26,13 @@ interface UserForm {
   matricule: string
   cne: string
   responsableClasse: boolean
+  presidentClub: boolean
+  clubId: string
+  classeIds: number[]
 }
 
 const EMPTY_FORM: UserForm = {
-  nom: '', prenom: '', email: '', password: '', role: 'ETUDIANT', matricule: '', cne: '', responsableClasse: false,
+  nom: '', prenom: '', email: '', password: '', role: 'ETUDIANT', matricule: '', cne: '', responsableClasse: false, presidentClub: false, clubId: '', classeIds: [],
 }
 
 export function AdminUsersPage() {
@@ -44,6 +50,9 @@ export function AdminUsersPage() {
   const [statusSaving, setStatusSaving] = useState(false)
   const [resetTarget, setResetTarget] = useState<AdminUser | null>(null)
   const [newPassword, setNewPassword] = useState('')
+  const classes = useQuery({ queryKey: ['classes', 'admin-users'], queryFn: reservationService.classes })
+  const clubs = useQuery({ queryKey: ['admin-clubs-active'], queryFn: adminClubService.listActive })
+  const availableClubs = (clubs.data ?? []).filter((club) => !club.presidentId || club.presidentId === editing?.id)
 
   const loadUsers = async () => {
     setLoading(true)
@@ -58,6 +67,8 @@ export function AdminUsersPage() {
   }
 
   useEffect(() => {
+    // Existing initial-load pattern; state updates happen asynchronously after the request resolves.
+    // eslint-disable-next-line react-hooks/set-state-in-effect
     void loadUsers()
   }, [])
 
@@ -85,13 +96,24 @@ export function AdminUsersPage() {
       role: user.role,
       matricule: user.matricule ?? '',
       cne: user.cne ?? '',
-      responsableClasse: Boolean(user.responsableClasse),
+      responsableClasse: Boolean(user.isClassRepresentative ?? user.responsableClasse),
+      presidentClub: Boolean(user.isClubPresident),
+      clubId: user.clubs?.[0] ? String(user.clubs[0].id) : '',
+      classeIds: (user.classes ?? []).map((classe) => classe.id),
     })
     setFormOpen(true)
   }
 
   const submitForm = async (event: FormEvent) => {
     event.preventDefault()
+    if (form.role === 'ETUDIANT' && form.responsableClasse && form.classeIds.length === 0) {
+      setError('Sélectionnez au moins une classe pour le responsable de classe.')
+      return
+    }
+    if (form.role === 'ETUDIANT' && form.presidentClub && !form.clubId) {
+      setError('Sélectionnez un club actif pour le président de club.')
+      return
+    }
     setSaving(true)
     setError(null)
     try {
@@ -104,6 +126,10 @@ export function AdminUsersPage() {
           matricule: form.role === 'PROF' ? form.matricule : undefined,
           cne: form.role === 'ETUDIANT' ? form.cne : undefined,
           responsableClasse: form.role === 'ETUDIANT' ? form.responsableClasse : undefined,
+          classeIds: form.role === 'ETUDIANT' ? form.classeIds : undefined,
+          isClassRepresentative: form.role === 'ETUDIANT' ? form.responsableClasse : undefined,
+          isClubPresident: form.role === 'ETUDIANT' ? form.presidentClub : undefined,
+          clubIds: form.role === 'ETUDIANT' ? (form.presidentClub ? [Number(form.clubId)] : []) : undefined,
         })
       } else {
         await adminUserService.create({
@@ -115,6 +141,10 @@ export function AdminUsersPage() {
           matricule: form.role === 'PROF' ? form.matricule : undefined,
           cne: form.role === 'ETUDIANT' ? form.cne : undefined,
           responsableClasse: form.role === 'ETUDIANT' ? form.responsableClasse : undefined,
+          classeIds: form.role === 'ETUDIANT' ? form.classeIds : undefined,
+          isClassRepresentative: form.role === 'ETUDIANT' ? form.responsableClasse : undefined,
+          isClubPresident: form.role === 'ETUDIANT' ? form.presidentClub : undefined,
+          clubIds: form.role === 'ETUDIANT' ? (form.presidentClub ? [Number(form.clubId)] : []) : undefined,
         })
       }
       setFormOpen(false)
@@ -168,7 +198,11 @@ export function AdminUsersPage() {
     user.email,
     <Badge key="role" variant="neutral">{user.role}</Badge>,
     <span key="specific" className="text-text-secondary">
-      {user.role === 'PROF' ? (user.matricule || '—') : user.role === 'ETUDIANT' ? (user.cne || '—') : '—'}
+      {user.role === 'PROF'
+        ? (user.matricule || '—')
+        : user.role === 'ETUDIANT'
+          ? `${user.cne || '—'} · ${user.isClassRepresentative ? 'Responsable de classe' : ''}${user.isClassRepresentative && user.isClubPresident ? ' · ' : ''}${user.isClubPresident ? `Président${user.clubs?.[0] ? ` · ${user.clubs[0].nom}` : ''}` : ''}${(user.classes?.length ?? 0) > 0 ? ` · Classes : ${user.classes.map((classe) => classe.nom).join(', ')}` : ''}`
+          : '—'}
     </span>,
     <Badge key="status" variant={user.actif ? 'success' : 'danger'}>{user.actif ? 'Actif' : 'Inactif'}</Badge>,
     <div key="actions" className="flex items-center gap-1">
@@ -229,6 +263,31 @@ export function AdminUsersPage() {
           {form.role === 'ETUDIANT' && <>
             <Input label="CNE" value={form.cne} onChange={(event) => setForm({ ...form, cne: event.target.value })} required />
             <Checkbox label="Responsable de classe" checked={form.responsableClasse} onChange={(event) => setForm({ ...form, responsableClasse: event.target.checked })} />
+            <Checkbox label="Président d’un club" checked={form.presidentClub} onChange={(event) => setForm({ ...form, presidentClub: event.target.checked, clubId: event.target.checked ? form.clubId : '' })} />
+            {form.presidentClub && <Select label="Club actif obligatoire" required value={form.clubId} onChange={(event) => setForm({ ...form, clubId: event.target.value })}>
+              <option value="">Sélectionner un club…</option>{availableClubs.map((club) => <option key={club.id} value={club.id}>{club.nom}</option>)}
+            </Select>}
+            <div className="space-y-2">
+              <p className="text-[10px] font-medium uppercase tracking-[0.18em] text-text-secondary">{form.responsableClasse ? 'Classes représentées (obligatoires)' : 'Classes de l’étudiant'}</p>
+              <div className="flex flex-wrap gap-3">
+                {classes.data?.map((classe) => (
+                  <label key={classe.id} className="inline-flex items-center gap-2 text-sm text-text-secondary">
+                    <input
+                      type="checkbox"
+                      checked={form.classeIds.includes(classe.id)}
+                      onChange={(event) => setForm({
+                        ...form,
+                        classeIds: event.target.checked
+                          ? [...form.classeIds, classe.id]
+                          : form.classeIds.filter((id) => id !== classe.id),
+                      })}
+                    />
+                    {classe.nom} · {classe.filiere} {classe.niveau}
+                  </label>
+                ))}
+              </div>
+              {classes.isError && <p className="text-xs text-error">Impossible de charger les classes.</p>}
+            </div>
           </>}
           <div className="flex justify-end gap-3 pt-2"><Button type="button" variant="secondary" onClick={() => setFormOpen(false)}>Annuler</Button><Button type="submit" loading={saving}>{editing ? 'Enregistrer' : 'Créer l’utilisateur'}</Button></div>
         </form>

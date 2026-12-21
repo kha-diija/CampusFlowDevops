@@ -5,7 +5,6 @@ import com.example.campusflow.dto.SalleRequest;
 import com.example.campusflow.dto.SalleResponse;
 import com.example.campusflow.entity.Equipement;
 import com.example.campusflow.entity.Salle;
-import com.example.campusflow.enums.StatutIncident;
 import com.example.campusflow.enums.StatutReservation;
 import com.example.campusflow.repository.EquipementRepository;
 import com.example.campusflow.repository.IncidentRepository;
@@ -27,6 +26,7 @@ public class AdminSalleService {
     private final EquipementRepository equipementRepository;
     private final IncidentRepository incidentRepository;
     private final ReservationRepository reservationRepository;
+    private final AuditService auditService;
 
     @Transactional(readOnly = true)
     public List<SalleResponse> findAll() {
@@ -42,14 +42,20 @@ public class AdminSalleService {
     public SalleResponse create(SalleRequest request) {
         Salle salle = new Salle();
         apply(salle, request);
-        return toResponse(salleRepository.save(salle));
+        Salle saved = salleRepository.save(salle);
+        auditService.enregistrerAction("SALLE_CREEE:" + saved.getId(), null, resume(saved));
+        return toResponse(saved);
     }
 
     @Transactional
     public SalleResponse update(Long id, SalleRequest request) {
-        Salle salle = findSalle(id);
+        Salle salle = salleRepository.findByIdForUpdate(id)
+            .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Salle introuvable."));
+        String ancienneValeur = resume(salle);
         apply(salle, request);
-        return toResponse(salleRepository.save(salle));
+        Salle saved = salleRepository.save(salle);
+        auditService.enregistrerAction("SALLE_MODIFIEE:" + id, ancienneValeur, resume(saved));
+        return toResponse(saved);
     }
 
     @Transactional
@@ -63,7 +69,14 @@ public class AdminSalleService {
                 "Cette salle ne peut pas être supprimée car elle possède une réservation active.");
         }
 
+        if (incidentRepository.existsBySalleId(id)) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT,
+                "Cette salle ne peut pas être supprimée car elle possède un historique d'incidents.");
+        }
+
+        String ancienneValeur = resume(salle);
         salleRepository.delete(salle);
+        auditService.enregistrerAction("SALLE_SUPPRIMEE:" + id, ancienneValeur, null);
     }
 
     private Salle findSalle(Long id) {
@@ -76,10 +89,17 @@ public class AdminSalleService {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "La capacité doit être supérieure à zéro.");
         }
 
+        boolean requestedAvailable = Boolean.TRUE.equals(request.disponible());
+        if (requestedAvailable && !Boolean.TRUE.equals(salle.getDisponible()) && salle.getId() != null
+            && incidentRepository.existsBySalleIdAndBloquantTrue(salle.getId())) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT,
+            "La salle reste bloquée par un incident. Le blocage doit être levé explicitement après inspection.");
+        }
+
         salle.setNom(request.nom().trim());
         salle.setCapacite(request.capacite());
         salle.setLocalisation(request.localisation());
-        salle.setDisponible(Boolean.TRUE.equals(request.disponible()));
+        salle.setDisponible(requestedAvailable);
 
         List<Equipement> equipments = new ArrayList<>();
         if (request.equipementIds() != null) {
@@ -93,10 +113,15 @@ public class AdminSalleService {
         salle.setEquipementListe(equipments);
     }
 
+    private String resume(Salle salle) {
+        return "NOM=" + salle.getNom() + ";CAPACITE=" + salle.getCapacite()
+            + ";LOCALISATION=" + salle.getLocalisation() + ";DISPONIBLE=" + salle.getDisponible()
+            + ";EQUIPEMENTS=" + salle.getEquipementListe().stream().map(Equipement::getId).toList();
+    }
+
     private SalleResponse toResponse(Salle salle) {
-        boolean unresolvedIncident = incidentRepository.existsBySalleIdAndStatutNot(
-            salle.getId(), StatutIncident.RESOLU);
-        boolean effectiveAvailable = Boolean.TRUE.equals(salle.getDisponible()) && !unresolvedIncident;
+        boolean blockingIncident = incidentRepository.existsBySalleIdAndBloquantTrue(salle.getId());
+        boolean effectiveAvailable = Boolean.TRUE.equals(salle.getDisponible()) && !blockingIncident;
 
         List<EquipementResponse> equipments = salle.getEquipementListe().stream()
             .map(equipment -> new EquipementResponse(equipment.getId(), equipment.getNom(), equipment.getDescription()))

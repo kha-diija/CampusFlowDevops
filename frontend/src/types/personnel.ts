@@ -1,7 +1,7 @@
 // src/types/personnel.ts
 import type { Annonce } from '@/types/etudiant'
 
-export type TypeOccupation = 'COURS' | 'RESERVATION' | 'INDISPONIBILITE'
+export type TypeOccupation = 'COURS' | 'RESERVATION' | 'INDISPONIBILITE' | 'INCIDENT'
 
 export interface Occupation {
   type: TypeOccupation

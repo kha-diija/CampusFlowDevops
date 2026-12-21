@@ -1,6 +1,15 @@
 import api from '@/services/api'
 import type { Role } from '@/types'
 
+export interface AdminUserClasse {
+  id: number
+  nom: string
+  filiere: string
+  niveau: string
+}
+
+export interface AdminUserClub { id: number; nom: string; actif: boolean }
+
 export interface AdminUser {
   id: number
   nom: string
@@ -11,6 +20,10 @@ export interface AdminUser {
   matricule: string | null
   cne: string | null
   responsableClasse: boolean | null
+  classes: AdminUserClasse[]
+  isClassRepresentative: boolean | null
+  isClubPresident: boolean | null
+  clubs: AdminUserClub[]
 }
 
 export interface CreateUserPayload {
@@ -22,6 +35,10 @@ export interface CreateUserPayload {
   matricule?: string
   cne?: string
   responsableClasse?: boolean
+  classeIds?: number[]
+  isClassRepresentative?: boolean
+  isClubPresident?: boolean
+  clubIds?: number[]
 }
 
 export interface UpdateUserPayload {
@@ -32,6 +49,10 @@ export interface UpdateUserPayload {
   matricule?: string
   cne?: string
   responsableClasse?: boolean
+  classeIds?: number[]
+  isClassRepresentative?: boolean
+  isClubPresident?: boolean
+  clubIds?: number[]
 }
 
 export const adminUserService = {

@@ -4,7 +4,7 @@ import type { DashboardPersonnel, Occupation } from '@/types/personnel'
 
 export const personnelService = {
   async getDashboard() {
-    return (await api.get<DashboardPersonnel>('/dashboard/personnel')).data
+    return (await api.get<DashboardPersonnel>('/dashboard/prof')).data
   },
   async getOccupations(salleId: number, date: string) {
     return (await api.get<Occupation[]>(`/salles/${salleId}/occupations`, { params: { date } })).data

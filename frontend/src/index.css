@@ -9,13 +9,13 @@
 @tailwind utilities;
 
 :root {
-  --background: #000000;
-  --surface: #0a0a0a;
-  --surface-alt: #111111;
-  --border: #333333;
-  --text-primary: #f9f9f9;
-  --text-secondary: #646464;
-  --text-muted: #a7a7a7;
+  --background: #f7f5f3;
+  --surface: #ffffff;
+  --surface-alt: #f1efe9;
+  --border: #d7d0ca;
+  --text-primary: #171717;
+  --text-secondary: #55514e;
+  --text-muted: #77716c;
   --brand-orange: #e85002;
   --brand-darker: #c10801;
   --brand-highlight: #f16001;
@@ -23,7 +23,7 @@
   --success: #22c55e;
   --error: #c10801;
   --warning: #f16001;
-  color-scheme: dark;
+  color-scheme: light;
   font-family: 'Plus Jakarta Sans', 'Inter', sans-serif;
   line-height: 1.5;
   font-weight: 400;
@@ -33,15 +33,15 @@
   -moz-osx-font-smoothing: grayscale;
 }
 
-:root[data-theme='light'] {
-  --background: #f7f5f3;
-  --surface: #ffffff;
-  --surface-alt: #f1efe9;
-  --border: #d7d0ca;
-  --text-primary: #111111;
-  --text-secondary: #5c5c5c;
-  --text-muted: #7b7b7b;
-  color-scheme: light;
+:root[data-theme='dark'] {
+  --background: #000000;
+  --surface: #0a0a0a;
+  --surface-alt: #111111;
+  --border: #333333;
+  --text-primary: #f9f9f9;
+  --text-secondary: #b0b0b0;
+  --text-muted: #a7a7a7;
+  color-scheme: dark;
 }
 
 html {
@@ -53,16 +53,16 @@ body {
   min-width: 320px;
   min-height: 100vh;
   background:
-    radial-gradient(circle at top left, rgba(241, 96, 1, 0.12), transparent 30%),
-    linear-gradient(180deg, #000000 0%, #0d0d0d 100%);
+    radial-gradient(circle at top left, rgba(241, 96, 1, 0.08), transparent 30%),
+    linear-gradient(180deg, #ffffff 0%, var(--background) 100%);
   color: var(--text-primary);
   font-family: 'Plus Jakarta Sans', 'Inter', sans-serif;
 }
 
-html[data-theme='light'] body {
+html[data-theme='dark'] body {
   background:
-    radial-gradient(circle at top left, rgba(232, 80, 2, 0.12), transparent 25%),
-    linear-gradient(180deg, #f9f7f3 0%, #efeae5 100%);
+    radial-gradient(circle at top left, rgba(241, 96, 1, 0.12), transparent 30%),
+    linear-gradient(180deg, #000000 0%, #0d0d0d 100%);
   color: var(--text-primary);
 }
 

@@ -36,6 +36,12 @@ public class ClubAssociation {
     @Column(length = 2000)
     private String description;
 
+    @Column(length = 255)
+    private String email;
+
+    @Column(name = "actif", nullable = false)
+    private Boolean actif = true;
+
     @OneToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "president_id", unique = true)
     private Etudiant president;
@@ -47,4 +53,8 @@ public class ClubAssociation {
     @OneToMany(mappedBy = "club", fetch = FetchType.LAZY)
     @ToString.Exclude
     private List<AffectationAnnuelle> affectationsAnnuelles = new ArrayList<>();
+
+    @OneToMany(mappedBy = "club", fetch = FetchType.LAZY)
+    @ToString.Exclude
+    private List<HistoriquePresidentClub> historiquePresidents = new ArrayList<>();
 }
