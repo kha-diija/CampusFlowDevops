@@ -1,44 +1,45 @@
-pipeline {
-    agent any // demander a jenkins dexecuter nimporte quel agent disponible , agant : c la machine ou lenvironemeet dexecution du travail
 
-    tools {   // les outils necessaire du pipeline
+pipeline {
+    agent any
+
+    tools {
         maven 'maven-3.9.6'
     }
 
     environment {
-        // Nom de l'image et version (le numéro de build rend chaque image unique)
         IMAGE_BACKEND  = 'campusflowdeops'
         IMAGE_FRONTEND = 'campusflowdeops-frontend'
-        IMAGE_TAG      = "1.${BUILD_NUMBER}"  // version attribué aux images pour chaque build
-        // Dépôt GitHub utilisé pour pousser vers main (sans https://)
-        REPO_URL       = 'github.com/kha-diija/CampusFlowDevops.git'
+        IMAGE_TAG      = "1.${BUILD_NUMBER}"
     }
 
     triggers {
         githubPush()
-        pollSCM('H/5 * * * *') //verifie environ de chaque 5 min si le depot github est changé ou nn
+        pollSCM('H/5 * * * *')
     }
 
-    stages { // les etapes du pipeline
+    stages {
 
-        stage('Checkout') { // cree une etape nommé chechkout
-            steps { // contient les actions executées pendant cette etape
-                checkout scm // recupere le code source asspocié a cette job
+        // 1. Récupération du code source
+        stage('Checkout') {
+            steps {
+                checkout scm
             }
         }
 
-        stage('Build') {
+        // 2. Compilation du backend
+        stage('Build Backend') {
             steps {
-                dir('backend') { // execute les cmds suivante dans le dossier de backend
+                dir('backend') {
                     sh 'mvn -B clean package -DskipTests'
                 }
             }
         }
 
-        stage('Test') {
+        // 3. Tests unitaires
+        stage('Test Backend') {
             steps {
                 dir('backend') {
-                    sh 'mvn -B test' // b cad active le mode nn interactif pratique pour latomotisation
+                    sh 'mvn -B test'
                 }
             }
             post {
@@ -49,46 +50,52 @@ pipeline {
             }
         }
 
-        stage('Promote to main') { // si build + tests OK sur dev, on pousse le code vers main
+        // 4. Construction des images Docker
+        stage('Build Docker Images') {
             steps {
-                withCredentials([usernamePassword(
-                        credentialsId: 'github-credentials',
-                        usernameVariable: 'GIT_USER',
-                        passwordVariable: 'GIT_TOKEN')]) {
-                    sh 'git push "https://${GIT_USER}:${GIT_TOKEN}@${REPO_URL}" HEAD:main'
-                }
+                sh '''
+                    docker build \
+                        -t ${IMAGE_BACKEND}:${IMAGE_TAG} \
+                        -f backend/Dockerfile backend
+
+                    docker build \
+                        -t ${IMAGE_FRONTEND}:${IMAGE_TAG} \
+                        -f frontend/Dockerfile frontend
+                '''
             }
         }
 
-        stage('Build Docker Image') {
+        // 5. Push des images vers Docker Hub
+        stage('Push Docker Images') {
             steps {
-                // Le Dockerfile du backend copie le JAR produit par l'étape Build
-                sh "docker build -t ${IMAGE_BACKEND}:${IMAGE_TAG} -t ${IMAGE_BACKEND}:latest backend"
-                // Le Dockerfile du frontend compile lui-même l'application (multi-étapes)
-                sh "docker build -t ${IMAGE_FRONTEND}:${IMAGE_TAG} -t ${IMAGE_FRONTEND}:latest frontend"
-            }
-        }
-
-        stage('Push Docker Image') { //publier les images sur docker hub
-            steps {
-                // 'dockerhub-credentials' = identifiant créé dans Jenkins
-                // (Manage Jenkins > Credentials, type "Username with password")
-                withCredentials([usernamePassword(
+                withCredentials([
+                    usernamePassword(
                         credentialsId: 'dockerhub-credentials',
-                        usernameVariable: 'REG_USER',
-                        passwordVariable: 'REG_PASS')]) {
+                        usernameVariable: 'DOCKER_USER',
+                        passwordVariable: 'DOCKER_PASS'
+                    )
+                ]) {
                     sh '''
-                        echo "$REG_PASS" | docker login -u "$REG_USER" --password-stdin
+                        echo "$DOCKER_PASS" | docker login \
+                            -u "$DOCKER_USER" --password-stdin
 
-                        docker tag ${IMAGE_BACKEND}:${IMAGE_TAG}  $REG_USER/${IMAGE_BACKEND}:${IMAGE_TAG}
-                        docker tag ${IMAGE_BACKEND}:latest        $REG_USER/${IMAGE_BACKEND}:latest
-                        docker tag ${IMAGE_FRONTEND}:${IMAGE_TAG} $REG_USER/${IMAGE_FRONTEND}:${IMAGE_TAG}
-                        docker tag ${IMAGE_FRONTEND}:latest       $REG_USER/${IMAGE_FRONTEND}:latest
+                        docker tag ${IMAGE_BACKEND}:${IMAGE_TAG} \
+                            ${DOCKER_USER}/${IMAGE_BACKEND}:${IMAGE_TAG}
 
-                        docker push $REG_USER/${IMAGE_BACKEND}:${IMAGE_TAG}
-                        docker push $REG_USER/${IMAGE_BACKEND}:latest
-                        docker push $REG_USER/${IMAGE_FRONTEND}:${IMAGE_TAG}
-                        docker push $REG_USER/${IMAGE_FRONTEND}:latest
+                        docker tag ${IMAGE_FRONTEND}:${IMAGE_TAG} \
+                            ${DOCKER_USER}/${IMAGE_FRONTEND}:${IMAGE_TAG}
+
+                        docker push ${DOCKER_USER}/${IMAGE_BACKEND}:${IMAGE_TAG}
+                        docker push ${DOCKER_USER}/${IMAGE_FRONTEND}:${IMAGE_TAG}
+
+                        docker tag ${DOCKER_USER}/${IMAGE_BACKEND}:${IMAGE_TAG} \
+                            ${DOCKER_USER}/${IMAGE_BACKEND}:latest
+
+                        docker tag ${DOCKER_USER}/${IMAGE_FRONTEND}:${IMAGE_TAG} \
+                            ${DOCKER_USER}/${IMAGE_FRONTEND}:latest
+
+                        docker push ${DOCKER_USER}/${IMAGE_BACKEND}:latest
+                        docker push ${DOCKER_USER}/${IMAGE_FRONTEND}:latest
 
                         docker logout
                     '''
@@ -96,24 +103,56 @@ pipeline {
             }
         }
 
-        stage('Deploy') {
-            // Optionnel : relance toute l'application avec Docker Compose
+        // 6. Déploiement sur Kubernetes
+        stage('Deploy to Kubernetes') {
             steps {
-                sh 'docker compose up -d --build'
-                sh 'docker compose ps' // gere les services et les conteneurs geres par ce compose
+                withCredentials([
+                    usernamePassword(
+                        credentialsId: 'dockerhub-credentials',
+                        usernameVariable: 'DOCKER_USER',
+                        passwordVariable: 'DOCKER_PASS'
+                    )
+                ]) {
+                    sh '''
+                        echo "Application des manifests Kubernetes..."
+
+                        kubectl apply -f k8s/
+
+                        echo "Mise à jour du backend..."
+                        kubectl set image deployment/backend \
+                            backend=${DOCKER_USER}/${IMAGE_BACKEND}:${IMAGE_TAG}
+
+                        echo "Mise à jour du frontend..."
+                        kubectl set image deployment/frontend \
+                            frontend=${DOCKER_USER}/${IMAGE_FRONTEND}:${IMAGE_TAG}
+
+                        echo "Attente du déploiement..."
+                        kubectl rollout status deployment/backend --timeout=180s
+                        kubectl rollout status deployment/frontend --timeout=180s
+
+                        echo "Etat des ressources Kubernetes..."
+                        kubectl get deployments
+                        kubectl get pods
+                        kubectl get services
+                    '''
+                }
             }
         }
     }
 
     post {
         success {
-            archiveArtifacts artifacts: 'backend/target/*.jar',
-                             fingerprint: true
+            echo 'Pipeline exécuté avec succès !'
         }
+
         failure {
-            echo 'Pipeline en échec : consulte les logs du stage concerné.'
+            echo 'Échec du pipeline. Vérifier les logs Jenkins.'
         }
+
         always {
+            archiveArtifacts artifacts: 'backend/target/*.jar',
+                             allowEmptyArchive: true
+
             sh 'docker image prune -f || true'
         }
     }

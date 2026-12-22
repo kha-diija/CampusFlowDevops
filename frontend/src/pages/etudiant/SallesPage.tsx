@@ -8,18 +8,20 @@ import { SalleCard } from '@/components/etudiant/SalleCard'
 import { useDebounce } from '@/hooks/useDebounce'
 import { etudiantService } from '@/services/etudiantService'
 import { getErrorMessage } from '@/lib/apiError'
-import { TYPE_SALLE_LABEL, fieldClass } from '@/lib/format'
+import { fieldClass } from '@/lib/format'
 
 export function SallesPage() {
   const [q, setQ] = useState('')
   const [batiment, setBatiment] = useState('')
   const [capaciteMin, setCapaciteMin] = useState('')
-  const [type, setType] = useState('')
   const [equipement, setEquipement] = useState('')
   const debouncedQ = useDebounce(q)
 
   const all = useQuery({ queryKey: ['salles', 'all'], queryFn: () => etudiantService.getSalles() })
-  const batiments = useMemo(() => [...new Set((all.data ?? []).map((s) => s.batiment))].sort(), [all.data])
+  const batiments = useMemo(
+    () => [...new Set((all.data ?? []).map((s) => s.batiment).filter((value): value is string => Boolean(value)))].sort(),
+    [all.data],
+  )
 
   const { data, error, isLoading } = useQuery({
     queryKey: ['salles', debouncedQ, batiment, capaciteMin],
@@ -34,15 +36,14 @@ export function SallesPage() {
   const salles = useMemo(() => {
     const needle = equipement.trim().toLowerCase()
     return (data ?? []).filter(
-      (s) => (!type || s.type === type) && (!needle || (s.equipements ?? '').toLowerCase().includes(needle)),
+      (s) => !needle || (s.equipements ?? '').toLowerCase().includes(needle),
     )
-  }, [data, type, equipement])
+  }, [data, equipement])
 
   const reset = () => {
     setQ('')
     setBatiment('')
     setCapaciteMin('')
-    setType('')
     setEquipement('')
   }
 
@@ -50,7 +51,7 @@ export function SallesPage() {
     <div>
       <PageHeader eyebrow="Espaces" title="Explorer les salles" subtitle="Trouvez l'espace adapté à votre activité." />
 
-      <div className="mb-6 grid gap-4 md:grid-cols-3 xl:grid-cols-5">
+      <div className="mb-6 grid gap-4 md:grid-cols-3 xl:grid-cols-4">
         <Field label="Nom de salle">
           <input className={fieldClass} placeholder="Rechercher…" value={q} onChange={(e) => setQ(e.target.value)} />
         </Field>
@@ -67,14 +68,6 @@ export function SallesPage() {
             <option value="">Tous les bâtiments</option>
             {batiments.map((b) => (
               <option key={b} value={b}>Bâtiment {b}</option>
-            ))}
-          </select>
-        </Field>
-        <Field label="Type de salle">
-          <select className={fieldClass} value={type} onChange={(e) => setType(e.target.value)}>
-            <option value="">Tous les types</option>
-            {Object.entries(TYPE_SALLE_LABEL).map(([value, label]) => (
-              <option key={value} value={value}>{label}</option>
             ))}
           </select>
         </Field>

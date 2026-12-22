@@ -4,7 +4,7 @@ import { useNavigate } from 'react-router-dom'
 import { Button } from '@/components/ui/button'
 import { useAuth } from '@/hooks/useAuth'
 import { TYPE_SALLE_LABEL } from '@/lib/format'
-import type { Salle } from '@/types/etudiant'
+import type { Salle } from '../../types/etudiant'
 
 interface Props {
   salle: Salle
@@ -39,34 +39,23 @@ export function SalleCard({ salle, periode }: Props) {
         <MapPin className="h-4 w-4" /> Bâtiment {salle.batiment}
       </p>
       <p className="mt-1 flex items-center gap-2 text-sm text-text-secondary">
-        <Users className="h-4 w-4" /> {salle.capacite} places · {TYPE_SALLE_LABEL[salle.type ?? ''] ?? salle.type}
+        <Users className="h-4 w-4" /> {salle.capacite} places{ salle.type ? ` · ${TYPE_SALLE_LABEL[salle.type] ?? salle.type}` : '' }
       </p>
       {salle.equipements && <p className="mt-1 text-xs text-text-muted">{salle.equipements}</p>}
 
-      {user?.role === 'ETUDIANT' && (
+      {(user?.role === 'ETUDIANT' || user?.role === 'PROF') && (
         <div className="mt-5">
           <Button size="sm" onClick={reserver} disabled={salle.disponible === false}>
             Réserver
           </Button>
         </div>
       )}
-
-            {user?.role === 'PERSONNEL' && (
-        <div className="mt-5">
-          <Button size="sm" variant="secondary" onClick={() => navigate(`/occupations?salleId=${salle.id}`)}>
-            Voir l'occupation
-          </Button>
-        </div>
-      )}
-
-      {user?.role === 'PERSONNEL_HABILITE' && (
+      {(user?.role === 'PROF' || user?.role === 'ETUDIANT') && (
         <div className="mt-5 flex flex-wrap gap-2">
-          <Button size="sm" variant="secondary" onClick={() => navigate(`/signalements?nouveau=1&salleId=${salle.id}`)}>
-            Signaler un problème
-          </Button>
-          <Button size="sm" variant="ghost" onClick={() => navigate(`/indisponibilites?salleId=${salle.id}`)}>
+          <Button size="sm" variant="secondary" onClick={() => navigate(`/signalements?salleId=${salle.id}`)}>Signaler un problème</Button>
+          {user.role === 'PROF' && <Button size="sm" variant="ghost" onClick={() => navigate(`/indisponibilites?salleId=${salle.id}`)}>
             Déclarer indisponible
-          </Button>
+          </Button>}
         </div>
       )}
     </div>

@@ -1,0 +1,16 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: campusflow-config
+  namespace: campusflow
+  labels:
+    app.kubernetes.io/part-of: campusflow
+data:
+  POSTGRES_DB: campusflow
+  POSTGRES_USER: campus
+  SPRING_PROFILES_ACTIVE: kubernetes
+  PORT: "8080"
+  DB_URL: jdbc:postgresql://campusflow-postgres:5432/campusflow
+  SPRING_JPA_HIBERNATE_DDL_AUTO: update
+  SPRING_JPA_SHOW_SQL: "false"
+  JWT_EXPIRATION_MS: "86400000"

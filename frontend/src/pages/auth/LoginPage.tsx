@@ -2,7 +2,7 @@ import { z } from 'zod'
 import { useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { ArrowRight, LockKeyhole, Mail } from 'lucide-react'
-import { Link, useNavigate } from 'react-router-dom'
+import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import type { AxiosError } from 'axios'
 import { Alert } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
@@ -19,6 +19,7 @@ type LoginFormValues = z.infer<typeof loginSchema>
 
 export function LoginPage() {
   const navigate = useNavigate()
+  const [searchParams] = useSearchParams()
   const { login } = useAuth()
 
   const {
@@ -59,6 +60,12 @@ export function LoginPage() {
         <h2 className="mt-2 text-3xl font-extrabold text-text-primary">Bon retour </h2>
       </div>
 
+      {searchParams.get('emailChanged') === '1' && (
+        <Alert variant="success" className="mb-5">
+          Votre adresse e-mail a été modifiée. Connectez-vous avec votre nouvelle adresse.
+        </Alert>
+      )}
+
       {errors.root && (
         <Alert variant="error" className="mb-5">
           {errors.root.message}
@@ -86,7 +93,7 @@ export function LoginPage() {
 
         <div className="flex items-center justify-between gap-3 text-sm text-text-secondary">
           <label className="flex items-center gap-2">
-            <input type="checkbox" {...register('rememberMe')} className="h-4 w-4 rounded border-border bg-[#0D0D0D] text-brand-orange focus:ring-brand-orange" />
+            <input type="checkbox" {...register('rememberMe')} className="h-4 w-4 rounded border-border bg-bg-surface text-brand-orange focus:ring-brand-orange" />
             <span>Se souvenir de moi</span>
           </label>
           <Link to="/forgot-password" className="font-medium text-brand-orange hover:text-[#ff8b4d]">

@@ -1,16 +1,30 @@
-// dto/ReservationRequest.java
 package com.example.campusflow.dto;
 
-import jakarta.validation.constraints.NotBlank;
-import jakarta.validation.constraints.NotNull;
-import jakarta.validation.constraints.Size;
+import com.example.campusflow.enums.TypeActivite;
+import com.example.campusflow.enums.TypeReservation;
 import java.time.LocalDate;
 import java.time.LocalTime;
+import java.util.List;
 
-public record ReservationRequest(
-        @NotNull(message = "La salle est obligatoire.") Long salleId,
-        @NotNull(message = "La date est obligatoire.") LocalDate date,
-        @NotNull(message = "L'heure de début est obligatoire.") LocalTime heureDebut,
-        @NotNull(message = "L'heure de fin est obligatoire.") LocalTime heureFin,
-        @NotBlank(message = "Le motif est obligatoire.")
-        @Size(max = 255, message = "Le motif ne doit pas dépasser 255 caractères.") String motif) {}
+@lombok.Getter
+@lombok.Setter
+@lombok.NoArgsConstructor
+@lombok.AllArgsConstructor
+public class ReservationRequest {
+        private Long salleId;
+        private TypeReservation typeReservation;
+        private LocalDate date;
+        private LocalTime heureDebut;
+        private LocalTime heureFin;
+        private LocalDate dateDebut;
+        private LocalDate dateFin;
+        private String frequence;
+        private List<String> jours;
+        private Long anneeUniversitaireId;
+        private Integer nombreParticipants;
+        private String motif;
+        private TypeActivite typeActivite;
+        private List<Long> equipementIds;
+        private List<Long> classeIds;
+        private Long clubId;
+}

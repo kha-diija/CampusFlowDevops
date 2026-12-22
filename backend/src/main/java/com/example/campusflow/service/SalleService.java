@@ -25,17 +25,34 @@ public class SalleService {
     @Transactional(readOnly = true)
     public List<SalleDto> rechercher(String q, String batiment, Integer capaciteMin,
                                      LocalDate date, LocalTime debut, LocalTime fin, boolean seulementLibres) {
+        return rechercher(q, batiment, capaciteMin, null, List.of(), date, debut, fin, seulementLibres);
+        }
+
+        @Transactional(readOnly = true)
+        public List<SalleDto> rechercher(String q, String batiment, Integer capaciteMin, Integer nombreParticipants,
+                         List<Long> equipementIds, LocalDate date, LocalTime debut, LocalTime fin,
+                         boolean seulementLibres) {
         boolean periode = date != null && debut != null && fin != null;
+        if ((date != null || debut != null || fin != null) && !periode) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
+                "La date et les heures de début et de fin sont requises ensemble.");
+        }
         if (periode && !fin.isAfter(debut)) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
                     "L'heure de fin doit être postérieure à l'heure de début.");
         }
         String needle = q == null ? "" : q.trim().toLowerCase();
+        List<Long> equipementsDemandes = equipementIds == null ? List.of() : equipementIds;
 
         return salleRepository.findAll().stream()
                 .filter(s -> needle.isEmpty() || s.getNom().toLowerCase().contains(needle))
-                .filter(s -> batiment == null || batiment.isBlank() || s.getBatiment().equalsIgnoreCase(batiment))
+            .filter(s -> batiment == null || batiment.isBlank()
+                || (s.getLocalisation() != null && s.getLocalisation().equalsIgnoreCase(batiment)))
                 .filter(s -> capaciteMin == null || s.getCapacite() >= capaciteMin)
+            .filter(s -> nombreParticipants == null || s.getCapacite() >= nombreParticipants)
+            .filter(s -> s.getEquipementListe().stream().map(e -> e.getId()).toList().containsAll(equipementsDemandes))
+            .filter(s -> Boolean.TRUE.equals(s.getDisponible()))
+                .filter(s -> !disponibiliteService.salleBloqueeParIncident(s.getId()))
                 .map(s -> toDto(s, periode
                         ? disponibiliteService.motifOccupation(s.getId(), date, debut, fin).isEmpty()
                         : null))
@@ -52,8 +69,10 @@ public class SalleService {
     }
 
     private SalleDto toDto(Salle s, Boolean disponible) {
-        return new SalleDto(s.getId(), s.getNom(), s.getBatiment(), s.getCapacite(),
-                s.getType() == null ? null : s.getType().name(), s.getEquipements(), disponible);
+        String equipements = s.getEquipementListe().stream().map(e -> e.getNom())
+            .sorted().collect(java.util.stream.Collectors.joining(", "));
+        return new SalleDto(s.getId(), s.getNom(), s.getLocalisation(), s.getCapacite(),
+            null, equipements, disponible);
     }
 
         @Transactional(readOnly = true)

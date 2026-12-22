@@ -2,7 +2,7 @@ import type { ReactNode } from 'react'
 
 export function Table({ headers, rows }: { headers: string[]; rows: ReactNode[][] }) {
   return (
-    <div className="overflow-hidden rounded-2xl border border-border bg-[#0D0D0D]">
+    <div className="overflow-hidden rounded-2xl border border-border bg-bg-surface">
       <table className="min-w-full text-left text-sm">
         <thead className="border-b border-border bg-white/5">
           <tr>
