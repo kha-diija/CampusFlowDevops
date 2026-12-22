@@ -1,4 +1,3 @@
-
 pipeline {
     agent any
 
@@ -10,23 +9,24 @@ pipeline {
         IMAGE_BACKEND  = 'campusflowdeops'
         IMAGE_FRONTEND = 'campusflowdeops-frontend'
         IMAGE_TAG      = "1.${BUILD_NUMBER}"
+        DOCKER_USER    = 'khadijakart'
+        NAMESPACE      = 'campusflow'
     }
 
     triggers {
-        githubPush()
         pollSCM('H/5 * * * *')
     }
 
     stages {
 
-        // 1. Récupération du code source
+        // 1. Recuperer le code source
         stage('Checkout') {
             steps {
                 checkout scm
             }
         }
 
-        // 2. Compilation du backend
+        // 2. Compiler le backend
         stage('Build Backend') {
             steps {
                 dir('backend') {
@@ -35,7 +35,7 @@ pipeline {
             }
         }
 
-        // 3. Tests unitaires
+        // 3. Executer les tests backend
         stage('Test Backend') {
             steps {
                 dir('backend') {
@@ -44,58 +44,45 @@ pipeline {
             }
             post {
                 always {
-                    junit allowEmptyResults: true,
-                          testResults: 'backend/target/surefire-reports/*.xml'
+                    junit testResults: 'backend/target/surefire-reports/*.xml',
+                          allowEmptyResults: true
                 }
             }
         }
 
-        // 4. Construction des images Docker
+        // 4. Construire les images Docker
         stage('Build Docker Images') {
             steps {
                 sh '''
-                    docker build \
-                        -t ${IMAGE_BACKEND}:${IMAGE_TAG} \
+                    docker build -t ${IMAGE_BACKEND}:${IMAGE_TAG} \
                         -f backend/Dockerfile backend
 
-                    docker build \
-                        -t ${IMAGE_FRONTEND}:${IMAGE_TAG} \
+                    docker build -t ${IMAGE_FRONTEND}:${IMAGE_TAG} \
                         -f frontend/Dockerfile frontend
                 '''
             }
         }
 
-        // 5. Push des images vers Docker Hub
+        // 5. Publier les images sur Docker Hub
         stage('Push Docker Images') {
             steps {
                 withCredentials([
                     usernamePassword(
                         credentialsId: 'dockerhub-credentials',
-                        usernameVariable: 'DOCKER_USER',
-                        passwordVariable: 'DOCKER_PASS'
+                        usernameVariable: 'DH_USER',
+                        passwordVariable: 'DH_PASSWORD'
                     )
                 ]) {
                     sh '''
-                        echo "$DOCKER_PASS" | docker login \
-                            -u "$DOCKER_USER" --password-stdin
+                        echo "$DH_PASSWORD" | docker login -u "$DH_USER" --password-stdin
 
-                        docker tag ${IMAGE_BACKEND}:${IMAGE_TAG} \
-                            ${DOCKER_USER}/${IMAGE_BACKEND}:${IMAGE_TAG}
-
-                        docker tag ${IMAGE_FRONTEND}:${IMAGE_TAG} \
-                            ${DOCKER_USER}/${IMAGE_FRONTEND}:${IMAGE_TAG}
-
-                        docker push ${DOCKER_USER}/${IMAGE_BACKEND}:${IMAGE_TAG}
-                        docker push ${DOCKER_USER}/${IMAGE_FRONTEND}:${IMAGE_TAG}
-
-                        docker tag ${DOCKER_USER}/${IMAGE_BACKEND}:${IMAGE_TAG} \
-                            ${DOCKER_USER}/${IMAGE_BACKEND}:latest
-
-                        docker tag ${DOCKER_USER}/${IMAGE_FRONTEND}:${IMAGE_TAG} \
-                            ${DOCKER_USER}/${IMAGE_FRONTEND}:latest
-
-                        docker push ${DOCKER_USER}/${IMAGE_BACKEND}:latest
-                        docker push ${DOCKER_USER}/${IMAGE_FRONTEND}:latest
+                        for IMAGE in ${IMAGE_BACKEND} ${IMAGE_FRONTEND}
+                        do
+                            docker tag $IMAGE:${IMAGE_TAG} ${DOCKER_USER}/$IMAGE:${IMAGE_TAG}
+                            docker tag $IMAGE:${IMAGE_TAG} ${DOCKER_USER}/$IMAGE:latest
+                            docker push ${DOCKER_USER}/$IMAGE:${IMAGE_TAG}
+                            docker push ${DOCKER_USER}/$IMAGE:latest
+                        done
 
                         docker logout
                     '''
@@ -103,50 +90,39 @@ pipeline {
             }
         }
 
-        // 6. Déploiement sur Kubernetes
-        stage('Deploy to Kubernetes') {
+        // 6. Deployer sur Kubernetes
+        stage('Deploy Kubernetes') {
             steps {
-                withCredentials([
-                    usernamePassword(
-                        credentialsId: 'dockerhub-credentials',
-                        usernameVariable: 'DOCKER_USER',
-                        passwordVariable: 'DOCKER_PASS'
-                    )
-                ]) {
-                    sh '''
-                        echo "Application des manifests Kubernetes..."
+                sh '''
+                    kubectl apply -k k8s/
 
-                        kubectl apply -f k8s/
+                    kubectl set image deployment/campusflow-backend \
+                        "*=${DOCKER_USER}/${IMAGE_BACKEND}:${IMAGE_TAG}" \
+                        -n ${NAMESPACE}
 
-                        echo "Mise à jour du backend..."
-                        kubectl set image deployment/backend \
-                            backend=${DOCKER_USER}/${IMAGE_BACKEND}:${IMAGE_TAG}
+                    kubectl set image deployment/campusflow-frontend \
+                        "*=${DOCKER_USER}/${IMAGE_FRONTEND}:${IMAGE_TAG}" \
+                        -n ${NAMESPACE}
 
-                        echo "Mise à jour du frontend..."
-                        kubectl set image deployment/frontend \
-                            frontend=${DOCKER_USER}/${IMAGE_FRONTEND}:${IMAGE_TAG}
+                    kubectl rollout status deployment/campusflow-backend \
+                        -n ${NAMESPACE} --timeout=180s
 
-                        echo "Attente du déploiement..."
-                        kubectl rollout status deployment/backend --timeout=180s
-                        kubectl rollout status deployment/frontend --timeout=180s
+                    kubectl rollout status deployment/campusflow-frontend \
+                        -n ${NAMESPACE} --timeout=180s
 
-                        echo "Etat des ressources Kubernetes..."
-                        kubectl get deployments
-                        kubectl get pods
-                        kubectl get services
-                    '''
-                }
+                    kubectl get deployments,pods,services -n ${NAMESPACE}
+                '''
             }
         }
     }
 
     post {
         success {
-            echo 'Pipeline exécuté avec succès !'
+            echo 'Pipeline execute avec succes !'
         }
 
         failure {
-            echo 'Échec du pipeline. Vérifier les logs Jenkins.'
+            echo 'Echec du pipeline. Verifier la console Jenkins.'
         }
 
         always {
