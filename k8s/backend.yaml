@@ -24,7 +24,7 @@ spec:
     spec:
       containers:
         - name: backend
-          image: campusflowdeops:1.1
+          image: khadijakart/campusflowdeops:latest
           imagePullPolicy: IfNotPresent
           ports:
             - name: http
