@@ -105,10 +105,10 @@ pipeline {
                         -n ${NAMESPACE}
 
                     kubectl rollout status deployment/campusflow-backend \
-                        -n ${NAMESPACE} --timeout=180s
+                        -n ${NAMESPACE} --timeout=600s
 
                     kubectl rollout status deployment/campusflow-frontend \
-                        -n ${NAMESPACE} --timeout=180s
+                        -n ${NAMESPACE} --timeout=600s
 
                     kubectl get deployments,pods,services -n ${NAMESPACE}
                 '''
