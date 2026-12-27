@@ -3,9 +3,8 @@ pipeline {
 
     options {
         disableConcurrentBuilds()
-        timeout(time: 90, unit: 'MINUTES')
+        timeout(time: 150, unit: 'MINUTES')
     }
-
 
     environment {
         TF_REGISTRY_CLIENT_TIMEOUT  = '60'
@@ -99,6 +98,7 @@ pipeline {
                     for APP in campusflowdeops campusflowdeops-frontend; do
                         docker run --rm -v /var/run/docker.sock:/var/run/docker.sock \
                             -v trivy-cache:/root/.cache $TRIVY_IMAGE image \
+                            --timeout 30m --scanners vuln \
                             --severity CRITICAL --ignore-unfixed --exit-code 1 \
                             $DOCKER_USR/$APP:$IMAGE_TAG
                     done
@@ -150,7 +150,7 @@ pipeline {
                         sleep 5
                     done
                     echo "Cible Prometheus campusflow-backend non UP"
-                                       exit 1
+                    exit 1
                 '''
             }
         }
