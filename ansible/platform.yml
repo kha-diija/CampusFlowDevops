@@ -14,7 +14,6 @@
         create_namespace: true
         wait: true
         wait_timeout: 900s
-        timeout: 900s
         release_values:
           community:
             enabled: true
