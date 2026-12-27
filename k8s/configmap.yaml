@@ -8,7 +8,7 @@ metadata:
 data:
   POSTGRES_DB: campusflow
   POSTGRES_USER: campus
-  SPRING_PROFILES_ACTIVE: kubernetes
+  SPRING_PROFILES_ACTIVE: dev
   PORT: "8080"
   DB_URL: jdbc:postgresql://campusflow-postgres:5432/campusflow
   SPRING_JPA_HIBERNATE_DDL_AUTO: update

@@ -51,7 +51,7 @@ public class SecurityConfig {
                     response.getWriter().write("{\"status\":403,\"error\":\"Forbidden\",\"message\":\"Accès refusé\",\"path\":\"" + request.getRequestURI() + "\"}");
                 }))
             .authorizeHttpRequests(auth -> auth
-                .requestMatchers("/auth/login", "/actuator/health").permitAll()
+                .requestMatchers("/auth/login", "/actuator/health", "/actuator/prometheus").permitAll()
                 .requestMatchers(HttpMethod.OPTIONS, "/**").permitAll()
                 .requestMatchers("/auth/me", "/auth/logout").authenticated()
                 .anyRequest().authenticated())

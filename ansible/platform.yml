@@ -1,0 +1,89 @@
+# Ansible + Helm : SonarQube, Prometheus et Grafana
+- name: Installer les services de la plateforme
+  hosts: localhost
+  connection: local
+  gather_facts: false
+  tasks:
+    - name: SonarQube
+      kubernetes.core.helm:
+        name: sonarqube
+        chart_ref: sonarqube
+        chart_repo_url: https://SonarSource.github.io/helm-chart-sonarqube
+        chart_version: "2026.6.1000"
+        release_namespace: sonarqube
+        create_namespace: true
+        wait: true
+        wait_timeout: 900s
+        release_values:
+          community:
+            enabled: true
+          monitoringPasscode: "{{ lookup('env', 'SONAR_PASSWORD') }}"
+          persistence:
+            enabled: true
+          service:
+            type: NodePort
+            nodePort: 30000
+          resources:
+            requests:
+              cpu: 300m
+              memory: 1536Mi
+            limits:
+              cpu: "2"
+              memory: 3Gi
+      no_log: true
+
+    - name: Prometheus et Grafana
+      kubernetes.core.helm:
+        name: monitoring
+        chart_ref: kube-prometheus-stack
+        chart_repo_url: https://prometheus-community.github.io/helm-charts
+        chart_version: "96.2.1"
+        release_namespace: monitoring
+        create_namespace: true
+        wait: true
+        wait_timeout: 900s
+        release_values:
+          alertmanager:
+            enabled: false
+          kubeStateMetrics:
+            enabled: false
+          nodeExporter:
+            enabled: false
+          kubeControllerManager:
+            enabled: false
+          kubeScheduler:
+            enabled: false
+          kubeEtcd:
+            enabled: false
+          kubeProxy:
+            enabled: false
+          grafana:
+            adminPassword: "{{ lookup('env', 'GRAFANA_PASSWORD') }}"
+            service:
+              type: NodePort
+              nodePort: 30030
+            dashboardProviders:
+              dashboardproviders.yaml:
+                apiVersion: 1
+                providers:
+                  - name: campusflow
+                    type: file
+                    options:
+                      path: /var/lib/grafana/dashboards/campusflow
+            dashboards:
+              campusflow:
+                jvm:
+                  gnetId: 4701
+                  revision: 10
+                  datasource: Prometheus
+          prometheus:
+            service:
+              type: NodePort
+              nodePort: 30090
+            prometheusSpec:
+              additionalScrapeConfigs:
+                - job_name: campusflow-backend
+                  metrics_path: /api/actuator/prometheus
+                  static_configs:
+                    - targets: ["campusflow-backend.campusflow.svc:8080"]
+      no_log: false
