@@ -75,4 +75,4 @@
                   metrics_path: /api/actuator/prometheus
                   static_configs:
                     - targets: ["campusflow-backend.campusflow.svc:8080"]
-      no_log: true
+      no_log: false
