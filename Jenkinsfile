@@ -8,6 +8,8 @@ pipeline {
 
 
     environment {
+        TF_REGISTRY_CLIENT_TIMEOUT  = '60'
+        TF_REGISTRY_DISCOVERY_RETRY = '5'
         IMAGE_TAG           = "1.${BUILD_NUMBER}"
         KUBECONFIG          = '/var/lib/jenkins/.kube/campusflow'
         K8S_AUTH_KUBECONFIG = '/var/lib/jenkins/.kube/campusflow'
