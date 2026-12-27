@@ -45,6 +45,18 @@
         release_values:
           alertmanager:
             enabled: false
+          kubeStateMetrics:
+            enabled: false
+          nodeExporter:
+            enabled: false
+          kubeControllerManager:
+            enabled: false
+          kubeScheduler:
+            enabled: false
+          kubeEtcd:
+            enabled: false
+          kubeProxy:
+            enabled: false
           grafana:
             adminPassword: "{{ lookup('env', 'GRAFANA_PASSWORD') }}"
             service:

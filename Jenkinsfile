@@ -143,11 +143,11 @@ pipeline {
                     curl -sf http://localhost:3000/api/actuator/health
                     curl -sf http://localhost:3001/api/health
 
-                    for i in $(seq 1 24); do
-                        STATE=$(curl -s http://localhost:9090/api/v1/targets \
-                            | jq -r '.data.activeTargets[] | select(.labels.job=="campusflow-backend") | .health')
+                    for i in $(seq 1 60); do
+                        STATE=$(curl -sf http://localhost:9090/api/v1/targets \
+                        | jq -r '.data.activeTargets[] | select(.labels.job=="campusflow-backend") | .health' || true)
                         [ "$STATE" = "up" ] && exit 0
-                        sleep 5
+                        sleep 10
                     done
                     echo "Cible Prometheus campusflow-backend non UP"
                     exit 1
