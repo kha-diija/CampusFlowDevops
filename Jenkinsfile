@@ -1,135 +1,169 @@
 pipeline {
     agent any
 
-    tools {
-        maven 'maven-3.9.6'
+    options {
+        disableConcurrentBuilds()
+        timeout(time: 90, unit: 'MINUTES')
     }
+
 
     environment {
-        IMAGE_BACKEND  = 'campusflowdeops'
-        IMAGE_FRONTEND = 'campusflowdeops-frontend'
-        IMAGE_TAG      = "1.${BUILD_NUMBER}"
-        DOCKER_USER    = 'khadijakart'
-        NAMESPACE      = 'campusflow'
-    }
-
-    triggers {
-        pollSCM('H/5 * * * *')
+        IMAGE_TAG           = "1.${BUILD_NUMBER}"
+        KUBECONFIG          = '/var/lib/jenkins/.kube/campusflow'
+        K8S_AUTH_KUBECONFIG = '/var/lib/jenkins/.kube/campusflow'
+        TF_STATE            = '/var/lib/jenkins/tfstate/campusflow.tfstate'
+        TRIVY_IMAGE         = 'aquasec/trivy:0.76.0'
     }
 
     stages {
-
-        // 1. Recuperer le code source
-        stage('Checkout') {
-            steps {
-                checkout scm
+        stage('1. Terraform') {
+            environment {
+                TF_VAR_db_password = credentials('db-password')
+                TF_VAR_jwt_secret  = credentials('jwt-secret')
             }
-        }
-
-        // 2. Compiler le backend
-        stage('Build Backend') {
             steps {
-                dir('backend') {
-                    sh 'mvn -B clean package -DskipTests'
-                }
-            }
-        }
-
-        // 3. Executer les tests backend
-        stage('Test Backend') {
-            steps {
-                dir('backend') {
-                    sh 'mvn -B test'
-                }
-            }
-            post {
-                always {
-                    junit testResults: 'backend/target/surefire-reports/*.xml',
-                          allowEmptyResults: true
-                }
-            }
-        }
-
-        // 4. Construire les images Docker
-        stage('Build Docker Images') {
-            steps {
-                sh '''
-                    docker build -t ${IMAGE_BACKEND}:${IMAGE_TAG} \
-                        -f backend/Dockerfile backend
-
-                    docker build -t ${IMAGE_FRONTEND}:${IMAGE_TAG} \
-                        -f frontend/Dockerfile frontend
-                '''
-            }
-        }
-
-        // 5. Publier les images sur Docker Hub
-        stage('Push Docker Images') {
-            steps {
-                withCredentials([
-                    usernamePassword(
-                        credentialsId: 'dockerhub-credentials',
-                        usernameVariable: 'DH_USER',
-                        passwordVariable: 'DH_PASSWORD'
-                    )
-                ]) {
+                dir('infra/devops') {
                     sh '''
-                        echo "$DH_PASSWORD" | docker login -u "$DH_USER" --password-stdin
-
-                        for IMAGE in ${IMAGE_BACKEND} ${IMAGE_FRONTEND}
-                        do
-                            docker tag $IMAGE:${IMAGE_TAG} ${DOCKER_USER}/$IMAGE:${IMAGE_TAG}
-                            docker tag $IMAGE:${IMAGE_TAG} ${DOCKER_USER}/$IMAGE:latest
-                            docker push ${DOCKER_USER}/$IMAGE:${IMAGE_TAG}
-                            docker push ${DOCKER_USER}/$IMAGE:latest
-                        done
-
-                        docker logout
+                        terraform init -input=false -reconfigure -backend-config="path=$TF_STATE"
+                        terraform apply -input=false -auto-approve
+                        kubectl wait --for=condition=Ready nodes --all --timeout=180s
                     '''
                 }
             }
         }
 
-        // 6. Deployer sur Kubernetes
-        stage('Deploy Kubernetes') {
+        stage('2. Ansible + Helm') {
+            environment {
+                SONAR_PASSWORD   = credentials('sonar-password')
+                GRAFANA_PASSWORD = credentials('grafana-password')
+            }
+            steps { sh 'ansible-playbook ansible/platform.yml' }
+        }
+
+        stage('3. Compilation et tests') {
+            steps {
+                dir('backend') { sh 'mvn -B clean verify' }
+            }
+            post {
+                always {
+                    junit testResults: 'backend/target/surefire-reports/*.xml', allowEmptyResults: true
+                }
+            }
+        }
+
+        stage('4. SonarQube') {
+            environment { SONAR_PASSWORD = credentials('sonar-password') }
             steps {
                 sh '''
-                    kubectl apply -k k8s/
+                    URL=http://localhost:9000
+                    for i in $(seq 1 60); do
+                        curl -s $URL/api/system/status | grep -q '"UP"' && break
+                        sleep 5
+                    done
 
-                    kubectl set image deployment/campusflow-backend \
-                        "*=${DOCKER_USER}/${IMAGE_BACKEND}:${IMAGE_TAG}" \
-                        -n ${NAMESPACE}
+                    # Utile au premier lancement seulement
+                    curl -s -u admin:admin -X POST $URL/api/users/change_password \
+                        --data-urlencode login=admin --data-urlencode previousPassword=admin \
+                        --data-urlencode "password=$SONAR_PASSWORD" > /dev/null || true
 
-                    kubectl set image deployment/campusflow-frontend \
-                        "*=${DOCKER_USER}/${IMAGE_FRONTEND}:${IMAGE_TAG}" \
-                        -n ${NAMESPACE}
+                    curl -s -u "admin:$SONAR_PASSWORD" -X POST $URL/api/user_tokens/revoke -d name=jenkins > /dev/null
+                    SONAR_TOKEN=$(curl -sf -u "admin:$SONAR_PASSWORD" -X POST $URL/api/user_tokens/generate -d name=jenkins \
+                        | jq -r .token)
+                    export SONAR_TOKEN
 
-                    kubectl rollout status deployment/campusflow-backend \
-                        -n ${NAMESPACE} --timeout=900s
-
-                    kubectl rollout status deployment/campusflow-frontend \
-                        -n ${NAMESPACE} --timeout=900s
-
-                    kubectl get deployments,pods,services -n ${NAMESPACE}
+                    cd backend
+                    mvn -B org.sonarsource.scanner.maven:sonar-maven-plugin:sonar \
+                        -Dsonar.host.url=$URL \
+                        -Dsonar.projectKey=campusflow-backend \
+                        -Dsonar.qualitygate.wait=true
                 '''
             }
         }
-    }
 
-    post {
-        success {
-            echo 'Pipeline execute avec succes !'
+        stage('5. Docker Build') {
+            environment { DOCKER = credentials('dockerhub-credentials') }
+            steps {
+                sh '''
+                    docker build -t $DOCKER_USR/campusflowdeops:$IMAGE_TAG backend
+                    docker build -t $DOCKER_USR/campusflowdeops-frontend:$IMAGE_TAG frontend
+                '''
+            }
         }
 
-        failure {
-            echo 'Echec du pipeline. Verifier la console Jenkins.'
+        stage('6. Trivy et push') {
+            environment { DOCKER = credentials('dockerhub-credentials') }
+            steps {
+                sh '''
+                    for APP in campusflowdeops campusflowdeops-frontend; do
+                        docker run --rm -v /var/run/docker.sock:/var/run/docker.sock \
+                            -v trivy-cache:/root/.cache $TRIVY_IMAGE image \
+                            --severity CRITICAL --ignore-unfixed --exit-code 1 \
+                            $DOCKER_USR/$APP:$IMAGE_TAG
+                    done
+
+                    echo "$DOCKER_PSW" | docker login -u "$DOCKER_USR" --password-stdin
+                    docker push $DOCKER_USR/campusflowdeops:$IMAGE_TAG
+                    docker push $DOCKER_USR/campusflowdeops-frontend:$IMAGE_TAG
+                    docker logout
+                '''
+            }
         }
 
-        always {
-            archiveArtifacts artifacts: 'backend/target/*.jar',
-                             allowEmptyArchive: true
+        stage('7. Deploiement') {
+            environment { DOCKER = credentials('dockerhub-credentials') }
+            steps {
+                sh 'ansible-playbook ansible/deploy.yml -e docker_user=$DOCKER_USR -e image_tag=$IMAGE_TAG'
+            }
+        }
 
-            sh 'docker image prune -f || true'
+        stage('8. OWASP ZAP') {
+            steps {
+                sh '''
+                    mkdir -p zap && chmod 777 zap
+                    docker run --rm --network host -v "$WORKSPACE/zap:/zap/wrk" \
+                        ghcr.io/zaproxy/zaproxy:stable \
+                        zap-baseline.py -t http://localhost:3000 -r zap-report.html -I
+                '''
+            }
+            post {
+                always {
+                    archiveArtifacts artifacts: 'zap/zap-report.html', allowEmptyArchive: true
+                }
+            }
+        }
+
+        stage('9. Verification finale') {
+            steps {
+                sh '''
+                    kubectl wait --for=condition=Available deployment --all -n campusflow --timeout=300s
+                    kubectl get pods -A
+                    curl -sf http://localhost:3000 > /dev/null
+                    curl -sf http://localhost:3000/api/actuator/health
+                    curl -sf http://localhost:3001/api/health
+
+                    for i in $(seq 1 24); do
+                        STATE=$(curl -s http://localhost:9090/api/v1/targets \
+                            | jq -r '.data.activeTargets[] | select(.labels.job=="campusflow-backend") | .health')
+                        [ "$STATE" = "up" ] && exit 0
+                        sleep 5
+                    done
+                    echo "Cible Prometheus campusflow-backend non UP"
+                                       exit 1
+                '''
+            }
+        }
+
+        stage('10. Promotion vers main') {
+            when { expression { env.GIT_BRANCH == 'origin/dev' } }
+            steps {
+                withCredentials([usernamePassword(credentialsId: 'github-credentials',
+                        usernameVariable: 'GH_USER', passwordVariable: 'GH_TOKEN')]) {
+                    sh '''
+                        git -c credential.helper='!f() { echo "username=$GH_USER"; echo "password=$GH_TOKEN"; }; f' \
+                            push origin HEAD:main
+                    '''
+                }
+            }
         }
     }
 }

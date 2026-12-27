@@ -1,0 +1,30 @@
+# A lancer une fois : cree le webhook SonarQube vers Jenkins
+- name: Configurer SonarQube
+  hosts: localhost
+  connection: local
+  gather_facts: false
+  vars:
+    sonar_url: http://localhost:9000
+    jenkins_webhook: http://host.docker.internal:8080/sonarqube-webhook/
+    sonar_token: "{{ lookup('env', 'SONAR_TOKEN') }}"
+  tasks:
+    - name: Lire les webhooks existants
+      ansible.builtin.uri:
+        url: "{{ sonar_url }}/api/webhooks/list"
+        url_username: "{{ sonar_token }}"
+        url_password: ""
+        force_basic_auth: true
+      register: webhooks
+
+    - name: Creer le webhook Jenkins
+      ansible.builtin.uri:
+        url: "{{ sonar_url }}/api/webhooks/create"
+        method: POST
+        url_username: "{{ sonar_token }}"
+        url_password: ""
+        force_basic_auth: true
+        body_format: form-urlencoded
+        body:
+          name: jenkins
+          url: "{{ jenkins_webhook }}"
+      when: "'jenkins' not in (webhooks.json.webhooks | map(attribute='name') | list)"

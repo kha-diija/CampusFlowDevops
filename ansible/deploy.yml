@@ -1,0 +1,28 @@
+# Deploie CampusFlow. Le namespace et le Secret sont crees par Terraform.
+- name: Deployer CampusFlow sur Kubernetes
+  hosts: localhost
+  connection: local
+  gather_facts: false
+  vars:
+    docker_user: khadijakart
+    image_tag: latest
+    backend_replicas: 1
+    frontend_replicas: 2
+  tasks:
+    - name: ConfigMap et PostgreSQL
+      kubernetes.core.k8s:
+        state: present
+        src: "{{ playbook_dir }}/../k8s/{{ item }}"
+      loop:
+        - configmap.yaml
+        - postgres.yaml
+
+    - name: Backend et frontend
+      kubernetes.core.k8s:
+        state: present
+        template: "templates/{{ item }}.yaml.j2"
+        wait: true
+        wait_timeout: 900
+      loop:
+        - backend
+        - frontend
