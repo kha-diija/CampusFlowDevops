@@ -6,10 +6,13 @@ pipeline {
         timeout(time: 150, unit: 'MINUTES')
     }
 
+    // Declenchement par le webhook GitHub (via ngrok)
+    triggers { githubPush() }
+
     environment {
         TF_REGISTRY_CLIENT_TIMEOUT  = '60'
         TF_REGISTRY_DISCOVERY_RETRY = '5'
-        IMAGE_TAG           = "1.${BUILD_NUMBER}"
+        IMAGE_TAG           = "1.${BUILD_NUMBER}-${env.GIT_COMMIT.take(7)}"
         KUBECONFIG          = '/var/lib/jenkins/.kube/campusflow'
         K8S_AUTH_KUBECONFIG = '/var/lib/jenkins/.kube/campusflow'
         TF_STATE            = '/var/lib/jenkins/tfstate/campusflow.tfstate'
@@ -145,7 +148,7 @@ pipeline {
 
                     for i in $(seq 1 60); do
                         STATE=$(curl -sf http://localhost:9090/api/v1/targets \
-                        | jq -r '.data.activeTargets[] | select(.labels.job=="campusflow-backend") | .health' || true)
+                            | jq -r '.data.activeTargets[] | select(.labels.job=="campusflow-backend") | .health' || true)
                         [ "$STATE" = "up" ] && exit 0
                         sleep 10
                     done
