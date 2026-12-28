@@ -28,7 +28,7 @@ function StatCard({ title, value, icon: Icon, accent = false }: StatCardProps) {
           <p className="text-sm text-text-secondary">{title}</p>
           <p className="mt-2 text-3xl font-extrabold text-text-primary">{value}</p>
         </div>
-        <div className={`flex h-11 w-11 items-center justify-center rounded-xl ${accent ? 'bg-brand-orange/15 text-brand-orange' : 'border border-border bg-white/5 text-text-secondary'}`}>
+        <div className={`flex h-11 w-11 items-center justify-center rounded-xl ${accent ? 'bg-brand-orange/15 text-brand-orange' : 'border border-border bg-bg-surfaceAlt text-text-secondary'}`}>
           <Icon className="h-5 w-5" />
         </div>
       </div>
@@ -96,9 +96,9 @@ export function AdminDashboardPage() {
             <Card className="p-5">
               <h3 className="text-lg font-bold text-text-primary">Accès rapides</h3>
               <div className="mt-5 grid gap-2 text-sm">
-                <Link to="/admin/reservations" className="rounded-xl border border-border px-3 py-2.5 font-medium text-text-primary transition-colors hover:border-brand-orange/50 hover:bg-white/5">Traiter les demandes de réservation</Link>
-                <Link to="/admin/annonces" className="rounded-xl border border-border px-3 py-2.5 font-medium text-text-primary transition-colors hover:border-brand-orange/50 hover:bg-white/5">Publier une annonce</Link>
-                <Link to="/admin/audit" className="rounded-xl border border-border px-3 py-2.5 font-medium text-text-primary transition-colors hover:border-brand-orange/50 hover:bg-white/5">Consulter l’historique et l’audit</Link>
+                <Link to="/admin/reservations" className="rounded-xl border border-border px-3 py-2.5 font-medium text-text-primary transition-colors hover:border-brand-orange/50 hover:bg-bg-surfaceAlt">Traiter les demandes de réservation</Link>
+                <Link to="/admin/annonces" className="rounded-xl border border-border px-3 py-2.5 font-medium text-text-primary transition-colors hover:border-brand-orange/50 hover:bg-bg-surfaceAlt">Publier une annonce</Link>
+                <Link to="/admin/audit" className="rounded-xl border border-border px-3 py-2.5 font-medium text-text-primary transition-colors hover:border-brand-orange/50 hover:bg-bg-surfaceAlt">Consulter l’historique et l’audit</Link>
               </div>
             </Card>
           </div>

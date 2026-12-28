@@ -50,7 +50,7 @@ export function StatCard({
             <span className="text-3xl font-bold text-text-primary">{value}</span>
           </div>
         </div>
-        <div className="flex h-10 w-10 items-center justify-center rounded-full bg-white/5 text-brand-orange">
+        <div className="flex h-10 w-10 items-center justify-center rounded-full bg-bg-surfaceAlt text-brand-orange">
           {icon}
         </div>
       </div>

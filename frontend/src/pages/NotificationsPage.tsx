@@ -67,7 +67,7 @@ export function NotificationsPage() {
       {notifications.isError && <Alert variant="error">{getErrorMessage(notifications.error)}</Alert>}
       {notifications.isLoading && <p className="text-sm text-text-secondary">Chargement…</p>}
       {!notifications.isLoading && notifications.data?.length === 0 && (
-        <div className="rounded-2xl border border-border bg-white/5 p-8 text-center">
+        <div className="rounded-2xl border border-border bg-bg-surfaceAlt p-8 text-center">
           <Bell className="mx-auto h-8 w-8 text-text-muted" />
           <p className="mt-3 text-sm text-text-secondary">Aucune notification pour le moment.</p>
         </div>

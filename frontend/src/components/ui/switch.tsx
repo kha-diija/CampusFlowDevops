@@ -9,7 +9,7 @@ export function Switch({ checked, onCheckedChange, label }: { checked: boolean; 
       onClick={() => onCheckedChange(!checked)}
       className={cn(
         'relative inline-flex h-6 w-11 items-center rounded-full border transition-colors',
-        checked ? 'border-brand-orange bg-brand-orange/30' : 'border-border bg-white/10',
+        checked ? 'border-brand-orange bg-brand-orange/30' : 'border-border bg-brand-mist',
       )}
     >
       <span

@@ -5,7 +5,7 @@ import { cn } from '@/lib/utils'
 const alertMap = {
   info: {
     icon: Info,
-    container: 'border-border bg-white/5 text-text-primary',
+    container: 'border-border bg-bg-surfaceAlt text-text-primary',
   },
   success: {
     icon: CheckCircle2,

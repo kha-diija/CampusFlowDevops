@@ -69,7 +69,7 @@ export function SignalementsPage() {
         <div className="grid gap-4 lg:grid-cols-2">{incidents.data?.map((incident) => <Card key={incident.id} className="p-4">
           <div className="flex items-start justify-between gap-3"><div><h3 className="font-bold text-text-primary">{incident.salleNom}</h3><p className="text-xs text-text-secondary">Signalé le {new Date(incident.dateSignalement).toLocaleString('fr-FR')}</p></div><span className="rounded-full border border-border px-3 py-1 text-xs font-semibold">{labels[incident.statut]}</span></div>
           <p className="mt-3 whitespace-pre-wrap text-sm text-text-secondary">{incident.description}</p>
-          {incident.bloquant && <p className="mt-3 rounded-lg bg-red-500/10 p-2 text-xs text-red-300">La salle est temporairement bloquée. La levée nécessite une vérification administrative.</p>}
+          {incident.bloquant && <p className="mt-3 rounded-lg bg-red-500/10 p-2 text-xs text-error">La salle est temporairement bloquée. La levée nécessite une vérification administrative.</p>}
         </Card>)}</div>
       </section>
     </div>

@@ -8,7 +8,7 @@ interface ThemeContextValue {
 
 const ThemeContext = createContext<ThemeContextValue | undefined>(undefined)
 const THEME_MIGRATION_KEY = 'campusflow-theme-migration'
-const THEME_MIGRATION_VERSION = 'light-default-v1'
+const THEME_MIGRATION_VERSION = 'light-default-v2'
 
 const readInitialTheme = (): 'dark' | 'light' => {
   if (localStorage.getItem(THEME_MIGRATION_KEY) !== THEME_MIGRATION_VERSION) {

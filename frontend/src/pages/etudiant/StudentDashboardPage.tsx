@@ -41,9 +41,9 @@ export function StudentDashboardPage() {
   return (
     <div className="space-y-6">
       <div className="rounded-3xl border border-border bg-brand-gradient p-6 shadow-soft">
-        <p className="text-[10px] uppercase tracking-[0.2em] text-white/70">Espace étudiant</p>
-        <h2 className="mt-2 text-3xl font-extrabold text-white">Bonjour {user?.prenom}</h2>
-        <p className="mt-1 text-sm text-white/80">Suivez vos demandes de salle, consultez les annonces et l’emploi du temps.</p>
+        <p className="text-[10px] uppercase tracking-[0.2em] text-brand-ink/80">Espace étudiant</p>
+        <h2 className="mt-2 text-3xl font-extrabold text-brand-ink">Bonjour {user?.prenom}</h2>
+        <p className="mt-1 text-sm text-brand-ink/80">Suivez vos demandes de salle, consultez les annonces et l’emploi du temps.</p>
       </div>
 
       {dashboard.error && <Alert variant="error">{getErrorMessage(dashboard.error)}</Alert>}
@@ -52,7 +52,7 @@ export function StudentDashboardPage() {
       {stats && (
         <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-4">
           {stats.map(({ label, value, icon: Icon, to }) => (
-            <Link key={label} to={to} className="rounded-2xl border border-border bg-white/5 p-5 transition-colors hover:border-brand-orange/50">
+            <Link key={label} to={to} className="rounded-2xl border border-border bg-bg-surfaceAlt p-5 transition-colors hover:border-brand-orange/50">
               <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-brand-orange/10 text-brand-orange"><Icon className="h-5 w-5" /></div>
               <p className="mt-4 text-[10px] uppercase tracking-[0.2em] text-text-secondary">{label}</p>
               <p className="mt-1 text-4xl font-extrabold text-brand-orange">{value}</p>
@@ -62,13 +62,13 @@ export function StudentDashboardPage() {
       )}
 
       <div className="grid gap-6 xl:grid-cols-[1.45fr_1fr]">
-        <section className="rounded-2xl border border-border bg-white/5 p-5">
+        <section className="rounded-2xl border border-border bg-bg-surfaceAlt p-5">
           <div className="mb-3 flex items-center justify-between">
             <div>
               <h3 className="text-lg font-bold text-text-primary">Mes prochaines demandes</h3>
               <p className="text-xs text-text-secondary">Réservations en attente ou confirmées</p>
             </div>
-            <Link to="/reservations" className="text-sm text-brand-orange hover:text-[#ff8b4d]">Gérer mes réservations →</Link>
+            <Link to="/reservations" className="text-sm text-brand-orange hover:text-brand-orange">Gérer mes réservations →</Link>
           </div>
           {reservations.error && <Alert variant="error">{getErrorMessage(reservations.error)}</Alert>}
           {!reservations.isLoading && upcoming.length === 0 && <p className="text-sm text-text-secondary">Aucune demande active.</p>}
@@ -89,13 +89,13 @@ export function StudentDashboardPage() {
           </Link>
         </section>
 
-        <section className="rounded-2xl border border-border bg-white/5 p-5">
+        <section className="rounded-2xl border border-border bg-bg-surfaceAlt p-5">
           <div className="mb-3 flex items-center justify-between">
             <div>
               <h3 className="text-lg font-bold text-text-primary">Annonces</h3>
               <p className="text-xs text-text-secondary">Dernières informations publiées</p>
             </div>
-            <Link to="/annonces" className="text-sm text-brand-orange hover:text-[#ff8b4d]">Tout voir →</Link>
+            <Link to="/annonces" className="text-sm text-brand-orange hover:text-brand-orange">Tout voir →</Link>
           </div>
           {annonces.data?.length === 0 && <p className="text-sm text-text-secondary">Aucune annonce publiée.</p>}
           {annonces.data?.slice(0, 3).map((annonce) => (

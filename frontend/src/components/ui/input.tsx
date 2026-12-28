@@ -76,7 +76,7 @@ export function SearchInput({ value, onChange, placeholder = 'Rechercher...', cl
         placeholder={placeholder}
         className="w-full rounded-full border border-border bg-bg-surface py-2.5 pl-10 pr-10 text-sm text-text-primary placeholder:text-text-muted focus:border-brand-orange focus:outline-none focus:ring-2 focus:ring-brand-orange/30"
       />
-      <span className="absolute right-3 top-1/2 -translate-y-1/2 rounded-md border border-border bg-white/5 px-1.5 py-0.5 text-[10px] uppercase tracking-[0.18em] text-text-secondary">
+      <span className="absolute right-3 top-1/2 -translate-y-1/2 rounded-md border border-border bg-bg-surfaceAlt px-1.5 py-0.5 text-[10px] uppercase tracking-[0.18em] text-text-secondary">
         ⌘K
       </span>
     </div>

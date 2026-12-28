@@ -72,12 +72,12 @@ export function OccupationsPage() {
 
       {occupations.data && (
         <div className="space-y-6">
-          <section className="rounded-2xl border border-border bg-white/5 p-5">
+          <section className="rounded-2xl border border-border bg-bg-surfaceAlt p-5">
             <h2 className="text-lg font-bold text-text-primary">
               {salle?.nom} <span className="text-sm font-normal text-text-secondary">· {date}</span>
             </h2>
 
-            <div className="relative mt-5 h-4 rounded-full bg-white/10" aria-label="Planning de la journée">
+            <div className="relative mt-5 h-4 rounded-full bg-brand-mist" aria-label="Planning de la journée">
               {occupations.data.map((o, i) => (
                 <div
                   key={i}
@@ -103,7 +103,7 @@ export function OccupationsPage() {
           </section>
 
           <div className="grid gap-6 xl:grid-cols-2">
-            <section className="rounded-2xl border border-border bg-white/5 p-5">
+            <section className="rounded-2xl border border-border bg-bg-surfaceAlt p-5">
               <h3 className="mb-3 text-lg font-bold text-text-primary">Créneaux occupés</h3>
               {occupations.data.length === 0 && <p className="text-sm text-text-secondary">Aucune occupation ce jour-là.</p>}
               {occupations.data.map((o, i) => (
@@ -119,7 +119,7 @@ export function OccupationsPage() {
               ))}
             </section>
 
-            <section className="rounded-2xl border border-border bg-white/5 p-5">
+            <section className="rounded-2xl border border-border bg-bg-surfaceAlt p-5">
               <h3 className="mb-1 text-lg font-bold text-text-primary">Créneaux libres</h3>
               <p className="mb-3 text-xs text-text-secondary">Entre {DAY_START / 60}h et {DAY_END / 60}h</p>
               {libres.length === 0 && <p className="text-sm text-text-secondary">Aucun créneau libre sur cette journée.</p>}

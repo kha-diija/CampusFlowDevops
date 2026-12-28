@@ -27,9 +27,9 @@ export function PersonnelDashboardPage() {
   return (
     <div className="space-y-6">
       <div className="rounded-3xl border border-border bg-brand-gradient p-6 shadow-soft">
-        <p className="text-[10px] uppercase tracking-[0.2em] text-white/70">Espace personnel</p>
-        <h2 className="mt-2 text-3xl font-extrabold text-white">Bonjour {user?.prenom}, voici l'état du campus</h2>
-        <p className="mt-1 text-sm text-white/80">Consultez les salles, leurs disponibilités et les annonces publiées.</p>
+        <p className="text-[10px] uppercase tracking-[0.2em] text-brand-ink/80">Espace personnel</p>
+        <h2 className="mt-2 text-3xl font-extrabold text-brand-ink">Bonjour {user?.prenom}, voici l'état du campus</h2>
+        <p className="mt-1 text-sm text-brand-ink/80">Consultez les salles, leurs disponibilités et les annonces publiées.</p>
       </div>
 
       {error && <Alert variant="error">{getErrorMessage(error)}</Alert>}
@@ -38,7 +38,7 @@ export function PersonnelDashboardPage() {
       {stats && (
         <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-4">
           {stats.map((s) => (
-            <Link key={s.label} to={s.to} className="rounded-2xl border border-border bg-white/5 p-5 transition-colors hover:border-brand-orange/50">
+            <Link key={s.label} to={s.to} className="rounded-2xl border border-border bg-bg-surfaceAlt p-5 transition-colors hover:border-brand-orange/50">
               <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-brand-orange/10 text-brand-orange">{s.icon}</div>
               <p className="mt-4 text-[10px] uppercase tracking-[0.2em] text-text-secondary">{s.label}</p>
               <div className="mt-1 flex items-end gap-3">
@@ -51,13 +51,13 @@ export function PersonnelDashboardPage() {
       )}
 
       <div className="grid gap-6 xl:grid-cols-[1.6fr_1fr]">
-        <section className="rounded-2xl border border-border bg-white/5 p-5">
+        <section className="rounded-2xl border border-border bg-bg-surfaceAlt p-5">
           <div className="mb-3 flex items-center justify-between">
             <div>
               <h3 className="text-lg font-bold text-text-primary">À la une</h3>
               <p className="text-xs text-text-secondary">Dernières annonces publiées</p>
             </div>
-            <Link to="/annonces" className="text-sm text-brand-orange hover:text-[#ff8b4d]">Toutes les annonces →</Link>
+            <Link to="/annonces" className="text-sm text-brand-orange hover:text-brand-orange">Toutes les annonces →</Link>
           </div>
           {data && data.alaUne.length === 0 && <p className="text-sm text-text-secondary">Aucune annonce publiée.</p>}
           {data?.alaUne.map((a) => (
@@ -69,7 +69,7 @@ export function PersonnelDashboardPage() {
           ))}
         </section>
 
-        <section className="rounded-2xl border border-border bg-white/5 p-5">
+        <section className="rounded-2xl border border-border bg-bg-surfaceAlt p-5">
           <h3 className="mb-3 text-lg font-bold text-text-primary">Accès rapide</h3>
           <div className="space-y-2">
             {[
@@ -77,7 +77,7 @@ export function PersonnelDashboardPage() {
               { to: '/salles', label: 'Rechercher une disponibilité', icon: CalendarSearch },
               { to: '/occupations', label: 'Occupation d\'une salle', icon: CalendarClock },
             ].map(({ to, label, icon: Icon }) => (
-              <Link key={to} to={to} className="flex items-center gap-3 rounded-xl border border-border px-3 py-3 text-sm font-medium text-text-primary transition-colors hover:border-brand-orange/50 hover:bg-white/5">
+              <Link key={to} to={to} className="flex items-center gap-3 rounded-xl border border-border px-3 py-3 text-sm font-medium text-text-primary transition-colors hover:border-brand-orange/50 hover:bg-bg-surfaceAlt">
                 <Icon className="h-4 w-4 text-brand-orange" /> {label}
               </Link>
             ))}
