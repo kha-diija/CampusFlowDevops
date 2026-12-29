@@ -69,7 +69,7 @@ export function EmploisPage() {
             </div>
             <div className="space-y-3">
               {items.map((item) => (
-                <article key={item.id} className="rounded-xl border border-border bg-white/5 p-3">
+                <article key={item.id} className="rounded-xl border border-border bg-bg-surfaceAlt p-3">
                   <div className="flex flex-wrap items-start justify-between gap-2">
                     <h3 className="font-semibold text-text-primary">{item.matiere}</h3>
                     <span className="inline-flex items-center gap-1 text-xs text-brand-orange"><Clock className="h-3 w-3" />{item.heureDebut}–{item.heureFin}</span>

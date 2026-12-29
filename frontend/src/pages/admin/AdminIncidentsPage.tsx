@@ -112,7 +112,7 @@ export function AdminIncidentsPage() {
             <div className="flex flex-col gap-4 xl:flex-row xl:items-start">
               <div className="min-w-0 flex-1">
                 <div className="flex flex-wrap items-center gap-2"><h2 className="font-bold text-text-primary">{incident.salleNom}</h2><span className="rounded-full border border-border px-2.5 py-1 text-xs">{labels[incident.statut]}</span>
-                  {incident.bloquant && <span className="rounded-full bg-red-500/10 px-2.5 py-1 text-xs font-semibold text-red-300">Salle bloquée</span>}</div>
+                  {incident.bloquant && <span className="rounded-full bg-red-500/10 px-2.5 py-1 text-xs font-semibold text-error">Salle bloquée</span>}</div>
                 <p className="mt-1 text-xs text-text-secondary">{incident.declarant} · {new Date(incident.dateSignalement).toLocaleString('fr-FR')}</p>
                 <p className="mt-2 whitespace-pre-wrap text-sm text-text-secondary">{incident.description}</p>
                 <button type="button" className="mt-2 text-xs font-semibold text-brand-orange" onClick={() => setSelectedId(selectedId === incident.id ? null : incident.id)}>

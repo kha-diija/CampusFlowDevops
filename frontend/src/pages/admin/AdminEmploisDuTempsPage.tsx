@@ -206,7 +206,7 @@ export function AdminEmploisDuTempsPage() {
             <Button type="button" variant="secondary" size="sm" onClick={downloadExample} leftIcon={<Download className="h-4 w-4" />}>Télécharger l’exemple</Button>
           </div>
 
-          <label className="flex cursor-pointer flex-col items-center rounded-2xl border border-dashed border-border p-6 text-center hover:bg-white/5">
+          <label className="flex cursor-pointer flex-col items-center rounded-2xl border border-dashed border-border p-6 text-center hover:bg-bg-surfaceAlt">
             <Upload className="h-6 w-6 text-brand-orange" />
             <span className="mt-2 text-sm text-text-primary">{file ? file.name : 'Sélectionner un fichier CSV'}</span>
             <input type="file" accept=".csv,text/csv" className="hidden" onChange={(event) => void onFileChange(event.target.files?.[0] ?? null)} />

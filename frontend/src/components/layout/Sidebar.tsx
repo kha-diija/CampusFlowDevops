@@ -50,8 +50,8 @@ export function Sidebar() {
 
   return (
     <aside className="sticky top-0 flex h-screen w-[270px] shrink-0 flex-col overflow-y-auto border-r border-border bg-bg-surface p-4">
-      <div className="mb-6 flex items-center gap-3 rounded-2xl border border-border bg-white/5 p-3">
-        <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-brand-gradient text-lg font-bold text-white">C</div>
+      <div className="mb-6 flex items-center gap-3 rounded-2xl border border-border bg-bg-surfaceAlt p-3">
+        <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-brand-gradient text-lg font-bold text-brand-ink">C</div>
         <div>
           <p className="text-lg font-bold text-text-primary">CampusFlow</p>
           <p className="text-[10px] uppercase tracking-[0.2em] text-text-secondary">ENSA</p>
@@ -66,7 +66,7 @@ export function Sidebar() {
             end={end}
             className={({ isActive }) => cn(
               'flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium transition-colors',
-              isActive ? 'bg-white/5 text-text-primary ring-1 ring-brand-orange/40' : 'text-text-secondary hover:bg-white/5 hover:text-text-primary',
+              isActive ? 'bg-bg-surfaceAlt text-text-primary ring-1 ring-brand-orange/40' : 'text-text-secondary hover:bg-bg-surfaceAlt hover:text-text-primary',
             )}
           >
             {({ isActive }) => (
@@ -86,7 +86,7 @@ export function Sidebar() {
         <Button variant="secondary" className="w-full justify-between rounded-xl" onClick={() => navigate('/profil')}>
           <span className="inline-flex items-center gap-2"><UserRound className="h-4 w-4" /> Mon compte</span>
         </Button>
-        <div className="flex items-center gap-3 rounded-2xl border border-border bg-white/5 p-3">
+        <div className="flex items-center gap-3 rounded-2xl border border-border bg-bg-surfaceAlt p-3">
           <Avatar name={fullName} />
           <div className="flex-1 truncate">
             <p className="truncate text-sm font-semibold text-text-primary">{fullName}</p>

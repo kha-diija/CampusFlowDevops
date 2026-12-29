@@ -131,7 +131,7 @@ export function AdminReservationsPage() {
               {reservation.clubNom && <p className="mt-1 text-sm font-semibold text-brand-orange">Au nom du club : {reservation.clubNom}</p>}
               <p className="mt-1 text-sm text-text-secondary">{reservation.typeReservation === 'PONCTUELLE' ? reservation.date : `${reservation.dateDebut} → ${reservation.dateFin}`} · {reservation.heureDebut}–{reservation.heureFin}</p>
               <p className="mt-2 text-sm text-text-primary">{reservation.motif}</p>
-              {reservation.motifRefus && <p className="mt-2 text-sm text-red-300">Refus : {reservation.motifRefus}</p>}
+              {reservation.motifRefus && <p className="mt-2 text-sm text-error">Refus : {reservation.motifRefus}</p>}
               {reservation.typeReservation === 'RECURRENTE' && <p className="mt-1 text-xs text-text-secondary">{reservation.occurrences.length} occurrences vérifiées · {reservation.frequence}</p>}
               <button type="button" className="mt-2 text-xs font-semibold text-brand-orange" onClick={() => setHistoryId(historyId === reservation.id ? null : reservation.id)}>
                 {historyId === reservation.id ? 'Masquer l’historique' : 'Consulter l’historique'}

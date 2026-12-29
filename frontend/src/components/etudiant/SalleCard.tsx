@@ -21,13 +21,13 @@ export function SalleCard({ salle, periode }: Props) {
   }
 
   return (
-    <div className="flex flex-col rounded-2xl border border-border bg-white/5 p-5">
+    <div className="flex flex-col rounded-2xl border border-border bg-bg-surfaceAlt p-5">
       <div className="flex items-start justify-between gap-3">
         <h3 className="text-lg font-bold text-text-primary">{salle.nom}</h3>
         {salle.disponible !== null && (
           <span
             className={`shrink-0 rounded-full px-3 py-1 text-xs font-semibold ${
-              salle.disponible ? 'bg-green-500/15 text-success' : 'bg-red-500/15 text-[#ff5a52]'
+              salle.disponible ? 'bg-green-500/15 text-success' : 'bg-red-500/15 text-error'
             }`}
           >
             ● {salle.disponible ? 'Libre' : 'Occupée'}

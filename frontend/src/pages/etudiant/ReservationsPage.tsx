@@ -273,7 +273,7 @@ export function ReservationsPage() {
           <p className="mt-2 text-xs uppercase tracking-[0.14em] text-text-secondary">{booking.typeActivite ? ACTIVITY_LABEL[booking.typeActivite] ?? booking.typeActivite : 'Activité'}</p>
           {booking.clubNom && <p className="mt-1 text-xs font-semibold text-brand-orange">Réservation au nom du club : {booking.clubNom}</p>}
           <p className="mt-3 text-sm text-text-secondary">{booking.motif}</p>
-          {booking.motifRefus && <p className="mt-2 rounded-lg bg-red-500/10 p-3 text-sm text-red-300">Motif du refus : {booking.motifRefus}</p>}
+          {booking.motifRefus && <p className="mt-2 rounded-lg bg-red-500/10 p-3 text-sm text-error">Motif du refus : {booking.motifRefus}</p>}
           {booking.typeReservation === 'RECURRENTE' && <p className="mt-2 text-xs text-text-secondary">{booking.occurrences.length} occurrence(s) · {booking.frequence}</p>}
           {booking.typeReservation === 'RECURRENTE' && booking.occurrences.length > 0 && <details className="mt-2 text-xs text-text-secondary">
             <summary className="cursor-pointer font-medium text-text-primary">Voir les occurrences</summary>

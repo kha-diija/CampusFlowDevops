@@ -96,7 +96,7 @@ export function LoginPage() {
             <input type="checkbox" {...register('rememberMe')} className="h-4 w-4 rounded border-border bg-bg-surface text-brand-orange focus:ring-brand-orange" />
             <span>Se souvenir de moi</span>
           </label>
-          <Link to="/forgot-password" className="font-medium text-brand-orange hover:text-[#ff8b4d]">
+          <Link to="/forgot-password" className="font-medium text-brand-orange hover:text-brand-orange">
             Mot de passe oublié ?
           </Link>
         </div>

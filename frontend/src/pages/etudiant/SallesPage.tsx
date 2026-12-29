@@ -78,7 +78,7 @@ export function SallesPage() {
 
       <div className="mb-4 flex items-center justify-between text-sm text-text-secondary">
         <span>{salles.length} salle(s)</span>
-        <button type="button" onClick={reset} className="font-medium text-brand-orange hover:text-[#ff8b4d]">
+        <button type="button" onClick={reset} className="font-medium text-brand-orange hover:text-brand-orange">
           Réinitialiser les filtres
         </button>
       </div>

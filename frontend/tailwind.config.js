@@ -6,10 +6,12 @@ export default {
     extend: {
       colors: {
         brand: {
-          orange: '#E85002',
-          darker: '#C10801',
-          highlight: '#F16001',
-          warm: '#D9C3AB',
+          orange: '#A94F38',
+          darker: '#8F3F2C',
+          highlight: '#D77A61',
+          warm: '#D8B4A0',
+          ink: '#223843',
+          mist: '#DBD3D8',
         },
         bg: {
           DEFAULT: 'var(--background)',
@@ -22,12 +24,12 @@ export default {
           secondary: 'var(--text-secondary)',
           muted: 'var(--text-muted)',
         },
-        success: '#22C55E',
-        error: '#C10801',
-        warning: '#F16001',
+        success: '#2F7D55',
+        error: '#B3362C',
+        warning: '#B5651D',
       },
       boxShadow: {
-        soft: '0 16px 40px rgba(0,0,0,0.32)',
+        soft: '0 12px 32px rgba(34,56,67,0.10)',
       },
       borderRadius: {
         '4xl': '2rem',
@@ -37,7 +39,7 @@ export default {
       },
       backgroundImage: {
         brandGradient:
-          'linear-gradient(135deg, rgba(193,8,1,0.96) 0%, rgba(193,8,1,0.9) 28%, rgba(241,96,1,0.84) 62%, rgba(217,195,171,0.82) 100%)',
+          'linear-gradient(135deg, #D8B4A0 0%, #DBD3D8 55%, #EFF1F3 100%)',
       },
     },
   },

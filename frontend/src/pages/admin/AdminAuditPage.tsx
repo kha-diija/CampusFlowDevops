@@ -94,11 +94,11 @@ export function AdminAuditPage() {
             </div>
             {(item.ancienneValeur || item.nouvelleValeur) && (
               <div className="mt-4 grid gap-3 border-t border-border pt-4 md:grid-cols-2">
-                <div className="rounded-xl border border-border bg-white/5 p-3">
+                <div className="rounded-xl border border-border bg-bg-surfaceAlt p-3">
                   <p className="mb-1 text-[10px] uppercase tracking-[0.16em] text-text-secondary">Ancienne valeur</p>
                   <p className="whitespace-pre-wrap break-words text-xs text-text-secondary">{item.ancienneValeur ?? '—'}</p>
                 </div>
-                <div className="rounded-xl border border-border bg-white/5 p-3">
+                <div className="rounded-xl border border-border bg-bg-surfaceAlt p-3">
                   <p className="mb-1 text-[10px] uppercase tracking-[0.16em] text-text-secondary">Nouvelle valeur</p>
                   <p className="whitespace-pre-wrap break-words text-xs text-text-secondary">{item.nouvelleValeur ?? '—'}</p>
                 </div>

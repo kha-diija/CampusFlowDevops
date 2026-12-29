@@ -101,7 +101,7 @@ export function ResetPasswordPage() {
       ) : null}
 
       {success ? (
-        <div className="space-y-4 rounded-2xl border border-border bg-white/5 p-5">
+        <div className="space-y-4 rounded-2xl border border-border bg-bg-surfaceAlt p-5">
           <div className="flex items-center gap-3 text-success">
             <CheckCircle2 className="h-5 w-5" />
             <span className="font-semibold">Votre mot de passe a été mis à jour.</span>
@@ -120,12 +120,12 @@ export function ResetPasswordPage() {
             error={errors.newPassword?.message}
           />
 
-          <div className="rounded-xl border border-border bg-white/5 p-3">
+          <div className="rounded-xl border border-border bg-bg-surfaceAlt p-3">
             <div className="mb-2 flex items-center justify-between text-xs text-text-secondary">
               <span>Force du mot de passe</span>
               <span className="font-semibold text-brand-orange">{passwordStrength.label}</span>
             </div>
-            <div className="h-2 overflow-hidden rounded-full bg-white/10">
+            <div className="h-2 overflow-hidden rounded-full bg-brand-mist">
               <div
                 className="h-full rounded-full bg-gradient-to-r from-error via-warning to-success transition-all"
                 style={{ width: `${(passwordStrength.score / 3) * 100}%` }}

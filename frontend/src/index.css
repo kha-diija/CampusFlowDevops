@@ -9,20 +9,20 @@
 @tailwind utilities;
 
 :root {
-  --background: #f7f5f3;
+  --background: #eff1f3;
   --surface: #ffffff;
-  --surface-alt: #f1efe9;
-  --border: #d7d0ca;
-  --text-primary: #171717;
-  --text-secondary: #55514e;
-  --text-muted: #77716c;
-  --brand-orange: #e85002;
-  --brand-darker: #c10801;
-  --brand-highlight: #f16001;
-  --brand-warm: #d9c3ab;
-  --success: #22c55e;
-  --error: #c10801;
-  --warning: #f16001;
+  --surface-alt: #f5f3f5;
+  --border: #dbd3d8;
+  --text-primary: #223843;
+  --text-secondary: #47606c;
+  --text-muted: #5b6d76;
+  --brand-orange: #a94f38;
+  --brand-darker: #8f3f2c;
+  --brand-highlight: #d77a61;
+  --brand-warm: #d8b4a0;
+  --success: #2f7d55;
+  --error: #b3362c;
+  --warning: #b5651d;
   color-scheme: light;
   font-family: 'Plus Jakarta Sans', 'Inter', sans-serif;
   line-height: 1.5;
@@ -34,13 +34,13 @@
 }
 
 :root[data-theme='dark'] {
-  --background: #000000;
-  --surface: #0a0a0a;
-  --surface-alt: #111111;
-  --border: #333333;
-  --text-primary: #f9f9f9;
-  --text-secondary: #b0b0b0;
-  --text-muted: #a7a7a7;
+  --background: #152329;
+  --surface: #1c2f38;
+  --surface-alt: #223843;
+  --border: #3a535f;
+  --text-primary: #eff1f3;
+  --text-secondary: #dbd3d8;
+  --text-muted: #b4bfc5;
   color-scheme: dark;
 }
 
@@ -53,16 +53,16 @@ body {
   min-width: 320px;
   min-height: 100vh;
   background:
-    radial-gradient(circle at top left, rgba(241, 96, 1, 0.08), transparent 30%),
-    linear-gradient(180deg, #ffffff 0%, var(--background) 100%);
+    radial-gradient(circle at top left, rgba(215, 122, 97, 0.14), transparent 30%),
+    linear-gradient(180deg, #f8f9fa 0%, var(--background) 100%);
   color: var(--text-primary);
   font-family: 'Plus Jakarta Sans', 'Inter', sans-serif;
 }
 
 html[data-theme='dark'] body {
   background:
-    radial-gradient(circle at top left, rgba(241, 96, 1, 0.12), transparent 30%),
-    linear-gradient(180deg, #000000 0%, #0d0d0d 100%);
+    radial-gradient(circle at top left, rgba(215, 122, 97, 0.12), transparent 30%),
+    linear-gradient(180deg, #152329 0%, #111c21 100%);
   color: var(--text-primary);
 }
 
@@ -82,5 +82,5 @@ textarea {
 }
 
 ::selection {
-  background: rgba(232, 80, 2, 0.35);
+  background: rgba(215, 122, 97, 0.35);
 }
