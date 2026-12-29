@@ -7,8 +7,10 @@ pipeline {
     }
 
     // Declenchement par le webhook GitHub (via ngrok)
-    triggers { githubPush() }
-
+    triggers {
+        githubPush()
+        pollSCM('H/5 * * * *')
+    }
     environment {
         TF_REGISTRY_CLIENT_TIMEOUT  = '60'
         TF_REGISTRY_DISCOVERY_RETRY = '5'
