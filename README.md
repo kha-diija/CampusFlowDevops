@@ -41,7 +41,7 @@ Trois rôles : **administrateur**, **enseignant** et **étudiant**.
 Le projet utilise aussi **Kind**, **Trivy**, **OWASP ZAP** et **ngrok**.
 
 ## Pipeline CI/CD
-![Uploading image.png…]()
+<img width="1600" height="1145" alt="devops" src="https://github.com/user-attachments/assets/363da24f-3dbb-4460-a632-74035bafdec1" />
 
 ```mermaid
 flowchart LR
