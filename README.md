@@ -41,6 +41,7 @@ Trois rôles : **administrateur**, **enseignant** et **étudiant**.
 Le projet utilise aussi **Kind**, **Trivy**, **OWASP ZAP** et **ngrok**.
 
 ## Pipeline CI/CD
+![Uploading image.png…]()
 
 ```mermaid
 flowchart LR
